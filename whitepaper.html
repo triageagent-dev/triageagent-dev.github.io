@@ -666,46 +666,46 @@
 
 <header class="hero">
   <h1>Self-Aware Infrastructure</h1>
-  <p class="updated">White paper · 2026-07-23 · last updated 2026-09-21</p>
+  <p class="updated">White paper · 2026-07-23 · last updated 2026-11-30</p>
   <p class="dek">Predictive incident intelligence based on dual-system thinking for the early detection and prevention of production outages, cost anomalies and security breaches.</p>
 
   <div class="strata wide">
     <div class="stratum" style="--lc: var(--l1)">
       <span class="tag">Reflection</span>
-      <span class="what"><strong>The triage agent</strong>: one authoritative, flap-damped <code>Ready</code> level per application, plus RED/USE/topology-drift (eBPF) and log-based precursor signals — all capped at signal class — alongside k8s, provider, and human event sources.</span>
-      <span class="repo">triage-agent</span>
+      <span class="what"><strong>The triage agent</strong>: one <code>Ready</code> level per application, plus USE, RED and log signals and the observed topology, from clusters, Linux hosts or OpenTelemetry. It sends signals; the core decides what they mean.</span>
+      <span class="repo">agent</span>
     </div>
     <div class="stratum" style="--lc: var(--l2)">
       <span class="tag">Awareness</span>
-      <span class="what"><strong>Triage</strong>: classifier pipeline, per-tenant service graph as level truth, incident lifecycle with state reconciliation.</span>
-      <span class="repo">triage-core</span>
+      <span class="what"><strong>Triage core</strong>: a per-workspace service graph, evidence-based openers and holds, and an issue lifecycle reconciled against what is observed.</span>
+      <span class="repo">core</span>
     </div>
     <div class="stratum" style="--lc: var(--l3)">
       <span class="tag">Cognition</span>
-      <span class="what"><strong>X-Ray</strong>: MemoryCell CRDs as one universal memory substrate, HNSW semantic graph, reflection and knowledge loops.</span>
-      <span class="repo">x-ray</span>
+      <span class="what"><strong>Memory</strong>: <code>MemoryCell</code> resources as one substrate, on the memory engine of <strong>X-Ray</strong>, with reflection, knowledge and self-tuning loops.</span>
+      <span class="repo">core + x-ray</span>
     </div>
     <div class="stratum" style="--lc: var(--l4)">
       <span class="tag">Intelligence</span>
-      <span class="what">Root-cause analysis over the fractal incident graph, executable Kubernetes skills, conversational AI.</span>
-      <span class="repo">triage-core + x-ray</span>
+      <span class="what">Root-cause briefs over a layered issue graph, Tria in chat and voice, and spots that investigate on a workspace's behalf.</span>
+      <span class="repo">core + spot</span>
     </div>
   </div>
-  <p class="strata-note">The whole stack runs as Kubernetes controllers; its state is inspectable with kubectl.</p>
+  <p class="strata-note">The core runs as a Kubernetes controller, and its durable state is Kubernetes resources that kubectl can read.</p>
 </header>
 
 <section id="abstract" class="measure">
   <p class="sec-eyebrow">1 · Abstract</p>
   <h2>The problem</h2>
-  <p>Modern observability tooling is good at collecting signals. Metrics, logs, traces, and events all arrive reliably. What stays manual is the interpretation: separating noise from signal, correlating related failures, deciding whether something is an incident, remembering what happened last time, and finding the root cause.</p>
+  <p>Modern observability tooling is good at collecting signals. Metrics, logs, traces, and events all arrive reliably. What stays manual is the interpretation: separating noise from signal, correlating related failures, deciding whether something is an issue, remembering what happened last time, and finding the root cause.</p>
   <p>This stack addresses that gap with a layered architecture:</p>
   <ul>
-    <li><strong>Reflection.</strong> The triage agent reduces raw workload state to a single authoritative <code>Ready</code> level per application — still the only signal that opens an incident on its own. The same agent streams four precursor signal families over the same channel: RED (request rate, error rate, duration → <code>RequestErrorAnomaly</code>) and USE (cgroup/PSI saturation and utilization → <code>ResourcePressureAnomaly</code>), both derived from an embedded eBPF collector with application code unchanged; observed service topology, also eBPF-derived, compared against the declared graph (→ <code>GraphDrift</code>); and windowed per-service log error/warn counts (→ <code>LogErrorAnomaly</code>). All four are capped at signal class: they absorb into incidents and backfill onto them, never open one directly. Kubernetes events, provider webhook events, and human reports feed the same pipeline.</li>
-    <li><strong>Awareness.</strong> Triage classifies every event (deterministic rules first, embeddings second, an LLM only as final arbiter), maintains a live service graph as the level source of truth, and manages the incident lifecycle against it.</li>
-    <li><strong>Cognition.</strong> X-Ray provides the durable memory substrate. Every observation and every conclusion is a <code>MemoryCell</code> custom resource, indexed in an in-process HNSW semantic graph and consolidated by reflection and knowledge loops into stable facts and operational patterns.</li>
-    <li><strong>Intelligence.</strong> The intelligence layer sits on top: root-cause analysis over a five-layer fractal incident graph, executable Kubernetes skills, and conversational AI over the whole system. Today, a human closes the loop: the system observes, classifies, correlates, predicts, and reports, and a 24/7 team follows every triage incident and decides what to do about it. Acting on a trusted root cause directly, through the same MCP and A2A tool surfaces, is a roadmap phase (<a href="#roadmap">§11</a>), not current behavior.</li>
+    <li><strong>Reflection.</strong> The agent reduces workloads to virtual apps with one <code>Ready</code> condition each. It also measures them in the USE, RED, SIG and LOG frameworks and reports the topology it observes. It makes no model call and decides nothing.</li>
+    <li><strong>Awareness.</strong> The core names the service each event is about, credits its error signals to that instance, and opens an issue on evidence: lost readiness, two independent kinds of error, a fault that persists, or a critical cloud alert. No model opens an issue in the event path.</li>
+    <li><strong>Cognition.</strong> Every event, issue and conclusion is a <code>MemoryCell</code> resource. Reasoning loops run a few times a day, turn what happened into facts and patterns, and tune a bounded set of settings from outcomes.</li>
+    <li><strong>Intelligence.</strong> People work with the result through a UI, a messenger in which the assistant Tria answers by text and voice, notification channels and MCP. Spots are agents that do work for a workspace outside the core. The core itself changes nothing in a cluster.</li>
   </ul>
-  <p>The whole stack runs as Kubernetes controllers. CRDs serve as the event schema and the memory format, controllers manage the agent lifecycle, etcd is the durable store, and informers feed the reflection layer.</p>
+  <p>Kubernetes is the substrate. The core is a controller, <code>MemoryCell</code> is its memory format and etcd is its durable store.</p>
 </section>
 
 <section id="philosophy" class="measure">
@@ -721,93 +721,87 @@
       <line class="edge" x1="352" y1="55" x2="458" y2="55" marker-end="url(#ka)"/>
       <rect class="surface" x="466" y="32" width="338" height="46" rx="6"/>
       <text class="t" x="486" y="53">event schema and memory format</text>
-      <text class="t-sm" x="486" y="70">Application · MemoryCell · TriagePolicy</text>
+      <text class="t-sm" x="486" y="70">MemoryCell: events · issues · policy</text>
       <rect class="well" x="16" y="88" width="330" height="46" rx="6"/>
       <text class="mi" x="36" y="117">controller + informers</text>
       <line class="edge" x1="352" y1="111" x2="458" y2="111" marker-end="url(#ka)"/>
       <rect class="surface" x="466" y="88" width="338" height="46" rx="6"/>
       <text class="t" x="486" y="109">an agent runtime that holds state</text>
-      <text class="t-sm" x="486" y="126">world state · event hub · tool registries</text>
+      <text class="t-sm" x="486" y="126">world state · event hub · job table</text>
       <rect class="well" x="16" y="144" width="330" height="46" rx="6"/>
       <text class="mi" x="36" y="173">reconcile loop</text>
       <line class="edge" x1="352" y1="167" x2="458" y2="167" marker-end="url(#ka)"/>
       <rect class="surface" x="466" y="144" width="338" height="46" rx="6"/>
       <text class="t" x="486" y="165">beliefs converge to ground truth</text>
-      <text class="t-sm" x="486" y="182">level reconciler · cell syncer</text>
+      <text class="t-sm" x="486" y="182">level reconciler · one write path</text>
     </svg>
     <figcaption>The pattern in one line each: the agent borrows Kubernetes' storage, runtime and convergence rather than building its own.</figcaption>
   </figure>
-  <p>The design starts from an observation recorded in ADR-000: Kubernetes already provides the hard parts of an agent runtime. Distributed state, desired-versus-actual convergence, self-healing, and schema extension are solved problems there. The stack uses them in three ways:</p>
+  <p>The design starts from an observation: Kubernetes already provides the hard parts of an agent runtime. Distributed state, desired-versus-actual convergence, self-healing and schema extension are solved problems there. The stack uses them in three ways:</p>
   <ul>
-    <li><strong>CRD as event schema and memory format.</strong> Anything that happened or is known becomes a custom resource: an <code>Application</code>'s health, an incident (<code>MemoryCell kind=active_concern</code>), a learned fact (<code>kind=stable_fact</code>). Operators can inspect what the agent knows with standard cluster tooling.</li>
-    <li><strong>Controller as agent runtime.</strong> The agent is not request-scoped. It is a controller-managed goroutine holding world state, an event hub, a session service, and tool registries in process, restarted only when its config actually changes. Per ADR-001, this is the first design to drive an LLM agent directly from the Kubernetes reconcile loop rather than from an external queue.</li>
-    <li><strong>Reconciliation as consistency maintenance.</strong> The same watch-and-converge pattern that keeps Deployments healthy keeps the agent's beliefs consistent: a level reconciler converges incident state to graph truth, a cell syncer converges the semantic index to etcd, and strict one-way write topologies prevent the loops from feeding each other.</li>
+    <li><strong>CRD as event schema and memory format.</strong> What happened and what is known are one resource type: an event (<code>kind=event</code>), an issue (<code>kind=active_concern</code>), a learned fact (<code>kind=stable_fact</code>). The core's chart ships that one CRD, and operators can inspect what the core knows with standard cluster tooling.</li>
+    <li><strong>Controller as agent runtime.</strong> The core is not request-scoped. It is a controller that holds the world state, an event hub and a table of scheduled jobs in process.</li>
+    <li><strong>Reconciliation as consistency maintenance.</strong> The watch-and-converge pattern that keeps Deployments healthy keeps the core's beliefs consistent: a level reconciler converges issue state to what the service graph observes, and every cell is written through one path that writes only when something differs.</li>
   </ul>
-  <p>A second principle applies at every layer: decisions are made by the cheapest adequate mechanism. Static rules run first, vector similarity second, and a generative model only when neither is enough. LLM calls are the most expensive and least predictable component, and when one fails the pipeline fails closed.</p>
+  <p>A second principle applies at every layer: a decision is made by the cheapest adequate mechanism. Code driven by policy, the service graph and recorded patterns runs on every event. A small decision model answers typed questions at named points. A reasoning model works on a schedule, off the event path.</p>
 
   <h3>2.1 Reasoning tiers: reflex, System 1, System 2</h3>
-  <p>The cheapest-adequate-mechanism principle generalizes into a three-tier gradation of reasoning depth. The System 1 / System 2 names come from Daniel Kahneman's dual-process model (<em>Thinking, Fast and Slow</em>, 2011): System 1 is fast, automatic, and cheap, recognizing patterns without effort; System 2 is slow, deliberate, and expensive, and it reasons. Kahneman's model has only the two systems; the zero-token reflex tier beneath them is this architecture's extension. The tiers are orthogonal to the pipeline layers: each layer contains work at more than one tier.</p>
+  <p>That principle gives three tiers of reasoning depth. The System 1 / System 2 names come from Daniel Kahneman's dual-process model (<em>Thinking, Fast and Slow</em>, 2011): System 1 is fast, automatic and cheap; System 2 is slow, deliberate and expensive. Kahneman's model has only the two systems. The reflex tier beneath them, with no model at all, is this architecture's extension. The tiers are orthogonal to the layers: each layer contains work at more than one tier.</p>
   <figure class="fig">
-    <svg viewBox="0 0 820 400" role="img" aria-label="The three reasoning tiers and the traffic between them: every event enters at reflex, only what reflex cannot settle escalates to System 1, only what needs breadth reaches System 2, and each tier returns its output to the one below">
-      <defs><marker id="ka" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker></defs>
-
+    <svg viewBox="0 0 820 400" role="img" aria-label="The three reasoning tiers: every event enters at reflex, which is code; reflex asks the decision model typed questions; the reasoning model runs a few times a day and writes what the lower tiers read next">
+      <defs><marker id="tr" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker><marker id="trd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar-drop"/></marker></defs>
       <text class="mi" x="16" y="60">System 2</text>
-      <text class="t-sm" x="16" y="80">deliberate, slow</text>
-      <text class="t-sm" x="16" y="98">outside the controller</text>
+      <text class="t-sm" x="16" y="80">slow, deliberate</text>
+      <text class="t-sm" x="16" y="98">reasoning model</text>
       <rect class="surface" x="170" y="30" width="480" height="70" rx="6"/>
-      <text class="t-sm" x="190" y="60">second opinion over the substrate's own state · escalations</text>
-      <text class="t-sm" x="190" y="80">architecture feedback · corrections written back to memory</text>
-
-      <line class="edge" x1="280" y1="150" x2="280" y2="106" marker-end="url(#ka)"/>
-      <text class="t-sm" x="296" y="122">escalate: what needs breadth</text>
-      <line class="edge" x1="560" y1="106" x2="560" y2="150" marker-end="url(#ka)"/>
-      <text class="t-sm" x="546" y="144" text-anchor="end">return: corrections into memory</text>
-
+      <text class="t-sm" x="190" y="60">reflection · knowledge · RSI · the author pass</text>
+      <text class="t-sm" x="190" y="80">spots and external agent sessions, over MCP</text>
       <text class="mi" x="16" y="184">System 1</text>
-      <text class="t-sm" x="16" y="204">fast, automatic</text>
-      <text class="t-sm" x="16" y="222">flash-class models</text>
+      <text class="t-sm" x="16" y="204">fast, bounded</text>
+      <text class="t-sm" x="16" y="222">decision model</text>
       <rect class="surface" x="170" y="154" width="480" height="70" rx="6"/>
-      <text class="t-sm" x="190" y="184">routing arbiter · guardrail · event marker</text>
-      <text class="t-sm" x="190" y="204">reflection and knowledge consolidation · root-cause analysis</text>
-
-      <line class="edge" x1="280" y1="274" x2="280" y2="230" marker-end="url(#ka)"/>
-      <text class="t-sm" x="296" y="246">escalate: what reflex could not settle</text>
-      <line class="edge" x1="560" y1="230" x2="560" y2="274" marker-end="url(#ka)"/>
-      <text class="t-sm" x="546" y="268" text-anchor="end">return: verdicts, learned reflex rules</text>
-
+      <text class="t-sm" x="190" y="184">typed questions: a probability, a score or a choice</text>
+      <text class="t-sm" x="190" y="204">severity · routing · patterns · guardrail · prediction · gate</text>
       <text class="mi" x="16" y="308">Reflex</text>
-      <text class="t-sm" x="16" y="328">automatic, always on</text>
-      <text class="t-sm" x="16" y="346">no model at all</text>
+      <text class="t-sm" x="16" y="328">always on</text>
+      <text class="t-sm" x="16" y="346">no model</text>
       <rect class="surface" x="170" y="278" width="480" height="70" rx="6"/>
-      <text class="t-sm" x="190" y="308">classifier stages 0 and 2–4 · service-graph lookups</text>
-      <text class="t-sm" x="190" y="328">level reconcilers · chronic-signal sweep · summary refreshes</text>
-
-      <line class="edge" x1="410" y1="384" x2="410" y2="352" marker-end="url(#ka)"/>
-      <text class="m" x="424" y="378">EVERY EVENT · EVERY SWEEP TICK</text>
+      <text class="t-sm" x="190" y="308">allocation · service ledger · openers · holds</text>
+      <text class="t-sm" x="190" y="328">level reconciler · reflex rules · chronic-signal sweep</text>
+      <line class="edge" x1="200" y1="150" x2="200" y2="106" marker-end="url(#tr)"/>
+      <text class="t-sm" x="214" y="132">evidence: issues, outcomes</text>
+      <line class="edge" x1="630" y1="106" x2="630" y2="150" marker-end="url(#tr)"/>
+      <text class="t-sm" x="616" y="132" text-anchor="end">writes: patterns, facts</text>
+      <line class="edge" x1="200" y1="274" x2="200" y2="230" marker-end="url(#tr)"/>
+      <text class="t-sm" x="214" y="256">asks: a typed question</text>
+      <line class="edge" x1="630" y1="230" x2="630" y2="274" marker-end="url(#tr)"/>
+      <text class="t-sm" x="616" y="256" text-anchor="end">answers: a number or a choice</text>
+      <line class="edge" x1="410" y1="384" x2="410" y2="352" marker-end="url(#tr)"/>
+      <text class="m" x="424" y="378">EVERY EVENT</text>
     </svg>
-    <figcaption>Everything enters at the cheapest tier. Only what reflex cannot settle is escalated, only what needs breadth reaches a frontier model, and each tier returns its output to the one below it — System 1's verdicts and learned reflex rules, System 2's corrections into memory.</figcaption>
+    <figcaption>Every event enters at the cheapest tier. Reflex asks System 1 a typed question only at named points, and System 2 works on its own schedule, off the event path. What System 2 writes, such as patterns, facts and rules, is what the lower tiers read next.</figcaption>
   </figure>
   <div class="tablewrap">
     <table>
-      <colgroup><col style="width:12%"><col style="width:34%"><col style="width:22%"><col style="width:32%"></colgroup>
+      <colgroup><col style="width:12%"><col style="width:38%"><col style="width:22%"><col style="width:28%"></colgroup>
       <thead><tr><th>Tier</th><th>Mechanism</th><th>Cost</th><th>When it runs</th></tr></thead>
       <tbody>
-        <tr><td data-l="Tier"><strong>Reflex</strong></td><td data-l="Mechanism">classifier stages 0 and 2–4, service graph lookups, level reconcilers, the chronic-signal sweep, deterministic summary refreshes</td><td data-l="Cost">zero LLM tokens</td><td data-l="When it runs">always, on every event and every sweep tick</td></tr>
-        <tr><td data-l="Tier"><strong>System 1</strong></td><td data-l="Mechanism">routing LLM (final arbiter), guardrail, event marker for human sources, reflection and knowledge consolidation, RCA. Flash-class models</td><td data-l="Cost">bounded by a hard daily token budget, attributable per call kind</td><td data-l="When it runs">selectively: only what reflex could not settle, plus scheduled consolidation</td></tr>
-        <tr><td data-l="Tier"><strong>System 2</strong></td><td data-l="Mechanism">a frontier-model agent session running outside the controller, speaking MCP/A2A to the same surfaces any client uses</td><td data-l="Cost">its own token budget, independent of the controller's</td><td data-l="When it runs">on demand: second-opinion reflection over the substrate's own state, escalations, architecture feedback, corrections to memory</td></tr>
+        <tr><td data-l="Tier"><strong>Reflex</strong></td><td data-l="Mechanism">allocation, the service ledger, openers and holds, the level reconciler, reflex rules, the chronic-signal sweep</td><td data-l="Cost">no model tokens</td><td data-l="When it runs">on every event and sweep</td></tr>
+        <tr><td data-l="Tier"><strong>System 1</strong></td><td data-l="Mechanism">a decision model that answers typed questions about a JSON state, such as TypeSafe AI’s Jev or any server that speaks the same protocol</td><td data-l="Cost">its own daily budget per workspace, 200,000 tokens by default</td><td data-l="When it runs">at named points, each with its own switch</td></tr>
+        <tr><td data-l="Tier"><strong>System 2</strong></td><td data-l="Mechanism">the reasoning model in reflection, knowledge and RSI and the author pass; spots; external agent sessions over MCP</td><td data-l="Cost">daily token caps by instance, workspace and call kind; spots have caps of their own</td><td data-l="When it runs">a few times a day, on a change, or on demand</td></tr>
       </tbody>
     </table>
   </div>
-  <p>Three properties make the gradation robust rather than decorative:</p>
+  <p>Three properties make the tiers robust:</p>
   <ul>
-    <li><strong>Each tier degrades to the one below.</strong> The guardrail fails closed. When the System-1 daily budget exhausts, reflection, knowledge, routing, and RCA suspend while the reflex tier keeps classifying, reconciling, and sweeping, and the world context reports the degraded mode explicitly. If the System-2 session disappears, triage behaves exactly as it did before one existed.</li>
-    <li><strong>System 2 is a consumer, not a component.</strong> The substrate is model-agnostic context infrastructure. The System-2 tier connects through the same OAuth MCP endpoint as any external client, reads the same world context, incident, prediction, and memory tools, and writes through the same memory write path (watch items, corrections, superseded patterns). It upgrades on its own cadence, is billed on its own budget, and holds no privileged access.</li>
-    <li><strong>The schedule is policy, not code.</strong> The TriagePolicy cell governs the System-1 consolidation cadence. The <code>system2-delegate</code> preset sets the reflection and knowledge intervals to zero for deployments where an external System-2 session drives memory synthesis on demand through <code>build_memory</code> and <code>build_knowledge</code>; the passes stay functional, only their timers stop.</li>
+    <li><strong>The event path does not depend on the upper tiers.</strong> Without the decision model the engine keeps its own severity, no open is judged against patterns, and predictions use the matcher's score. Without the reasoning model the loops write nothing new, and what they wrote earlier stays in force. The guardrail on human input is the exception: when its model fails, the event is dropped.</li>
+    <li><strong>System 2 can live outside the core.</strong> An external agent session connects through the same MCP endpoint as any client, under the same grants, and writes through the same memory path. A workspace's reflection, knowledge or RSI loop can also run on a spot with its own model and budget; the core still decides what the pass is shown and what becomes of the answer.</li>
+    <li><strong>The schedule is policy, not code.</strong> Policy sets the loop intervals. The <code>system2-delegate</code> preset lets an external session own a workspace's status while its heartbeat is fresh. Reflection keeps running at a long interval as the fallback, and knowledge runs only on demand.</li>
   </ul>
-  <p>The division of labor follows the tiers' cognitive profiles. Reflex owns everything with a deterministic answer, including dimensions a model would waste tokens rediscovering (the chronic-signal sweep exists because event count and age need arithmetic, not reasoning). System 1 owns fast, frequent, bounded interpretation. System 2 owns what needs breadth: noticing that a memory cell, a reopen counter, and a prediction disagree about the same service, or that a "self-recovers" pattern learned from per-cycle observations is normalized deviance at the weekly timescale. The first production System-2 sessions (2026-07) produced exactly this class of output: provenance-stamped world context, a budget self-report, reopen-count surfacing, the chronic-signal sweep itself, and correction cells that the next System-1 consolidation consumes.</p>
+  <p>The division of labour follows the tiers. Reflex owns everything with a deterministic answer, including what a model would waste tokens rediscovering: the chronic-signal sweep exists because event count and age need arithmetic, not reasoning. System 1 judges: it returns a number or a choice, never prose. System 2 owns what needs breadth, such as noticing that several issues share one cause.</p>
 
   <h3>2.2 CoALA: the memory and action structure underneath</h3>
-  <p>Kahneman's tiers describe how expensively a decision gets made. Cognitive Architectures for Language Agents (CoALA; Sumers, Yao, Narasimhan &amp; Griffiths, 2023) describes what the decision runs on: an agent as a set of memory modules (working, episodic, semantic, procedural), an action space split into internal actions that update those modules (retrieval, reasoning, learning) and external actions that touch the world (grounding), and a decision loop that proposes, evaluates, and selects the next action. The two frameworks are orthogonal by construction — one about cost, the other about structure — and this stack maps onto CoALA's structure directly, because the memory substrate was built to that shape before this document existed:</p>
+  <p>Kahneman's tiers describe how expensively a decision gets made. Cognitive Architectures for Language Agents (CoALA; Sumers, Yao, Narasimhan &amp; Griffiths, 2023) describes what the decision runs on: an agent as a set of memory modules (working, episodic, semantic, procedural), an action space split into internal actions that update those modules (retrieval, reasoning, learning) and external actions that touch the world (grounding), and a decision loop that proposes, evaluates and selects the next action. The two frameworks are orthogonal, one about cost and the other about structure, and this stack maps onto CoALA's structure:</p>
   <figure class="fig">
     <svg viewBox="0 0 820 450" role="img" aria-label="CoALA figure 4 redrawn with this stack in it: panel A shows procedural, semantic and episodic memory over a decision procedure and working memory, grounded in dialogue, infrastructure and digital surfaces; panel B shows the decision cycle from observation through proposal, evaluation and selection to execution">
       <defs><marker id="cb" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker></defs>
@@ -820,11 +814,11 @@
       <text class="m" x="508" y="56" text-anchor="middle">EPISODIC MEMORY</text>
 
       <rect class="well" x="50" y="64" width="94" height="58" rx="6"/>
-      <text class="t-sm" x="97" y="90" text-anchor="middle">flash-class</text>
-      <text class="t-sm" x="97" y="108" text-anchor="middle">models</text>
+      <text class="t-sm" x="97" y="90" text-anchor="middle">decision</text>
+      <text class="t-sm" x="97" y="108" text-anchor="middle">model</text>
       <rect class="well" x="152" y="64" width="94" height="58" rx="6"/>
       <text class="t-sm" x="199" y="90" text-anchor="middle">compiled</text>
-      <text class="t-sm" x="199" y="108" text-anchor="middle">pipeline</text>
+      <text class="t-sm" x="199" y="108" text-anchor="middle">openers</text>
       <rect class="well" x="262" y="64" width="152" height="58" rx="6"/>
       <text class="t-sm" x="338" y="84" text-anchor="middle">stable_fact ·</text>
       <text class="t-sm" x="338" y="102" text-anchor="middle">operational_pattern</text>
@@ -870,10 +864,10 @@
       <line class="edge" x1="533" y1="138" x2="533" y2="124" marker-end="url(#cb)"/>
 
       <rect class="well" x="50" y="180" width="196" height="110" rx="8"/>
-      <text class="t-sm" x="68" y="212">classifier pipeline</text>
-      <text class="t-sm" x="68" y="230">stages 0–4, fail-fast</text>
+      <text class="t-sm" x="68" y="212">openers and holds</text>
+      <text class="t-sm" x="68" y="230">reflex rules · caps</text>
       <text class="t-sm" x="68" y="248">level reconcilers</text>
-      <text class="t-sm" x="68" y="266">guardrail · type caps</text>
+      <text class="t-sm" x="68" y="266">policy cell</text>
       <text class="m" x="148" y="306" text-anchor="middle">DECISION PROCEDURE</text>
 
       <line class="edge" x1="250" y1="222" x2="262" y2="222" marker-end="url(#cb)"/>
@@ -901,7 +895,7 @@
       <line class="rail" x1="246" y1="380" x2="246" y2="428"/>
       <line class="rail" x1="374" y1="380" x2="374" y2="428"/>
       <text class="m" x="183" y="396" text-anchor="middle">DIALOGUE</text>
-      <text class="t-sm" x="183" y="416" text-anchor="middle">Teams · UI</text>
+      <text class="t-sm" x="183" y="416" text-anchor="middle">rooms · UI · Teams</text>
       <text class="m" x="310" y="396" text-anchor="middle">INFRASTRUCTURE</text>
       <text class="t-sm" x="310" y="416" text-anchor="middle">clusters · workloads</text>
       <text class="m" x="437" y="396" text-anchor="middle">DIGITAL</text>
@@ -914,92 +908,85 @@
       <text class="m" x="636" y="104">PLANNING</text>
       <rect class="surface" x="644" y="112" width="146" height="52" rx="6"/>
       <text class="t-sm" x="658" y="134">proposal</text>
-      <text class="t-sm" x="658" y="152">reflex, else the LLM</text>
+      <text class="t-sm" x="658" y="152">an opener fires</text>
       <line class="edge" x1="717" y1="164" x2="717" y2="178" marker-end="url(#cb)"/>
       <rect class="surface" x="644" y="180" width="146" height="52" rx="6"/>
       <text class="t-sm" x="658" y="202">evaluation</text>
-      <text class="t-sm" x="658" y="220">guardrail · type caps</text>
+      <text class="t-sm" x="658" y="220">holds · judge</text>
       <line class="edge" x1="717" y1="232" x2="717" y2="246" marker-end="url(#cb)"/>
       <rect class="surface" x="644" y="248" width="146" height="52" rx="6"/>
       <text class="t-sm" x="658" y="270">selection</text>
-      <text class="t-sm" x="658" y="288">final classification</text>
+      <text class="t-sm" x="658" y="288">open · reopen · hold</text>
       <polyline class="edge" points="644,274 632,274 632,138 642,138" marker-end="url(#cb)"/>
       <line class="edge" x1="717" y1="318" x2="717" y2="332" marker-end="url(#cb)"/>
       <rect class="surface" x="644" y="334" width="146" height="52" rx="6"/>
       <text class="t-sm" x="658" y="356">execution</text>
-      <text class="t-sm" x="658" y="374">open · absorb · notify</text>
+      <text class="t-sm" x="658" y="374">write · announce</text>
       <polyline class="edge" points="644,360 610,360 610,49 630,49" marker-end="url(#cb)"/>
     </svg>
-    <figcaption>CoALA's own figure, redrawn with this stack's parts in it. <strong>A</strong>: the long-term modules are cell kinds and compiled code, working memory is <code>LiveState</code> rendered into <code>WorldContext()</code>, and the decision procedure is the classifier pipeline rather than a prompt-driven planner. <strong>B</strong>: the decision cycle — reflex proposes wherever it can and the routing LLM only where it cannot, evaluation is the guardrail and the type caps, execution opens, absorbs or notifies. One honest deviation from the paper: grounding is read-only outward today, so the cycle closes through a human rather than back through the digital surface.</figcaption>
+    <figcaption>CoALA's own figure, redrawn with this stack's parts in it. <strong>A</strong>: the long-term modules are cell kinds, compiled code and a decision model; working memory is the live view the core renders for its models; the decision procedure is compiled openers and holds, not a prompt-driven planner. <strong>B</strong>: an opener proposes, the holds evaluate, with the decision model judging recorded patterns, and execution writes the issue and tells the channels. The core changes nothing in a cluster, so its own cycle closes through a person or a spot.</figcaption>
   </figure>
   <ul>
-    <li><strong>Working memory</strong> is <code>LiveState</code> and the per-tenant status cells rendered into <code>WorldContext()</code> — the live, in-process view every pipeline stage and every model call reads.</li>
-    <li><strong>Episodic memory</strong> is incidents and events persisted as <code>MemoryCell</code>s (<code>active_concern</code>, <code>event</code>), plus the fractal incident graph's historical layer (<a href="#intelligence">§8</a>) — past occurrences a root-cause pass can retrieve.</li>
-    <li><strong>Semantic memory</strong> is the <code>stable_fact</code> and <code>operational_pattern</code> cells the knowledge pass writes, the service graph itself as structured world knowledge, and the corpus maps that index code, docs, and runbooks by meaning.</li>
-    <li><strong>Procedural memory</strong> is the closest fit, and worth stating plainly: the compiled classifier caps are the system's innate, unlearned procedure, and learned <code>reflex_rule</code> cells are the system rewriting that procedure from its own incident history — CoALA's procedural-memory update, not an analogy for it. The <code>TriagePolicy</code> cell, which governs how every tier behaves, belongs to this module too.</li>
-    <li><strong>Internal actions</strong> are retrieval (HNSW semantic search, the corpus maps' hybrid keyword/semantic fusion, RAG over similar past incidents), reasoning (RCA, the routing LLM), and learning (the reflection and knowledge passes writing their conclusions back into memory).</li>
-    <li><strong>External actions — grounding —</strong> are, today, notifications, incident records, and status surfaces: the loop still closes through a human who reads them and decides. The MCP and A2A tool surfaces are the grounding channel a future decision would act through; autonomous remediation over that channel is a roadmap item (<a href="#roadmap">§11</a>), not current behavior.</li>
-    <li><strong>The decision loop</strong> is the classifier pipeline's staged, fail-fast evaluation (§6.1), followed by the routing LLM's proposal and selection wherever reflex could not settle the case.</li>
+    <li><strong>Working memory</strong> is the live in-process state and the situation frame, a model-free description of each workspace. The core renders its world context from them for the models it calls.</li>
+    <li><strong>Episodic memory</strong> is issues and events kept as <code>MemoryCell</code>s (<code>active_concern</code>, <code>event</code>), which the historical layers of the issue graph (<a href="#intelligence">§8</a>) retrieve.</li>
+    <li><strong>Semantic memory</strong> is the <code>stable_fact</code> and <code>operational_pattern</code> cells, the service graph as structured knowledge of the world, and the corpus maps that index code and documents by meaning.</li>
+    <li><strong>Procedural memory</strong> is the compiled openers and caps, which are the system's unlearned procedure, plus learned <code>reflex_rule</code> cells, which rewrite that procedure from the system's own history. The policy cell, which governs how every tier behaves, belongs here too.</li>
+    <li><strong>Internal actions</strong> are retrieval (keyword and semantic search, similar past issues), reasoning (the loops and the analysis a client writes from a brief) and learning (writing conclusions back into memory).</li>
+    <li><strong>External actions</strong> of the core are issue records, notifications and messages in a workspace's rooms. Work on a cluster is done by a person or by a spot, through a connector whose own identity sets what it may do.</li>
+    <li><strong>The decision loop</strong> is the event path of <a href="#awareness">§6</a>: an opener proposes, the holds evaluate, and code selects.</li>
   </ul>
+  <p>The mapping departs from the paper on purpose in three places. The decision procedure is compiled code, not a prompt-driven planner, and a model is asked only typed questions. Memory outlives the process: its cells are durable, and so is the world-status note. And the cycle is not started by an agent: the controller runs it on every event and every sweep, whether or not anyone is asking a question.</p>
 
-  <p>Three places the mapping is an adoption rather than a copy, and they are the places this stack differs from the paper on purpose. The decision procedure is compiled code, not a prompt-driven planner: reflex proposes and selects on its own for most events, and the model is consulted as the arbiter of the remainder rather than as the thing that runs the loop. Working memory is durable — <code>WorldContext()</code> is refreshed into a singleton <code>note</code> cell, so the agent's live view of the world survives a restart instead of being the ephemeral scratchpad CoALA describes. And the cycle is not agent-invoked: it is a controller reconcile that runs on every event and every sweep tick, per tenant, whether or not anyone is asking a question.</p>
-
-  <h3>2.3 Self-tuning classification</h3>
-  <p>The procedural module has one loop that closes on its own. A periodic, leader-elected pass picks the tenants whose flap-suppression counters or reopen counts suggest their current thresholds are mis-set, and spends one System-1 call per candidate on an evidence snapshot: incident lifecycle timelines, readiness at the moment of each recurrence, how often suppression fired and how often the not-ready bypass let a recurrence through, the neighbouring recovery and reopen windows that shape the same pattern without being knobs, and excerpts from the tenant's own memory about that service. The model returns a structured proposal. Deterministic code disposes of it.</p>
+  <h3>2.3 Self-tuning: the RSI loop</h3>
+  <p>Procedural memory has a loop that can close on its own. RSI (recursive self-improvement) reads outcomes the core can measure and verdicts people have given, and proposes changes. It has two tracks. The knob track tunes registered settings, each with bounds, such as the flap gate or the alert repeat interval. The pattern track drafts a new pattern from a resolved issue, revises a pattern that missed, and retires one that explains nothing.</p>
   <figure class="fig">
-    <svg viewBox="0 0 820 250" role="img" aria-label="The self-tuning loop: observe suppression counters, build an evidence snapshot, propose at System-1 depth, dispose deterministically, ledger every proposal, and hot-reload the policy so the next pass observes the change it made">
-      <defs><marker id="sa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker></defs>
-      <text class="m" x="14" y="26">OBSERVE</text>
-      <text class="m" x="222" y="26">SNAPSHOT</text>
-      <text class="m" x="430" y="26">PROPOSE</text>
-      <text class="m" x="638" y="26">DISPOSE</text>
-
-      <rect class="well" x="14" y="44" width="172" height="68" rx="6"/>
-      <text class="t-sm" x="32" y="72">suppression drops ·</text>
-      <text class="t-sm" x="32" y="90">reopen counts</text>
-      <line class="edge" x1="190" y1="78" x2="218" y2="78" marker-end="url(#sa)"/>
-
-      <rect class="well" x="222" y="44" width="172" height="68" rx="6"/>
-      <text class="t-sm" x="240" y="66">lifecycle timelines ·</text>
-      <text class="t-sm" x="240" y="84">readiness · windows ·</text>
-      <text class="t-sm" x="240" y="102">the tenant's own memory</text>
-      <line class="edge" x1="398" y1="78" x2="426" y2="78" marker-end="url(#sa)"/>
-
-      <rect class="surface" x="430" y="44" width="172" height="68" rx="6"/>
-      <text class="t-sm" x="448" y="72">one System-1 call</text>
-      <text class="t-sm" x="448" y="90">per candidate tenant</text>
-      <line class="edge" x1="606" y1="78" x2="634" y2="78" marker-end="url(#sa)"/>
-
-      <rect class="well" x="638" y="44" width="172" height="68" rx="6"/>
-      <text class="t-sm" x="656" y="66">bounds, never clamped ·</text>
-      <text class="t-sm" x="656" y="84">one change per tenant</text>
-      <text class="t-sm" x="656" y="102">per day</text>
-
-      <polyline class="edge" points="668,112 668,134 516,134 516,154" marker-end="url(#sa)"/>
-      <line class="edge" x1="750" y1="112" x2="750" y2="154" marker-end="url(#sa)"/>
-
-      <rect class="well" x="430" y="156" width="172" height="52" rx="6"/>
-      <text class="t-sm" x="448" y="178">ledger: old → new,</text>
-      <text class="t-sm" x="448" y="196">rationale, snapshot</text>
-      <text class="m" x="430" y="226">EVERY PROPOSAL</text>
-
-      <rect class="well" x="638" y="156" width="172" height="52" rx="6"/>
-      <text class="t-sm" x="656" y="178">the loop's own policy</text>
-      <text class="t-sm" x="656" y="196">cell, merged last</text>
-      <text class="m" x="810" y="226" text-anchor="end">APPLY MODE ONLY</text>
-
-      <polyline class="edge" points="724,208 724,238 484,238"/>
-      <rect class="rail" x="336" y="226" width="146" height="24" rx="12"/>
-      <text class="t-sm" x="409" y="242" text-anchor="middle">kill switch · default off</text>
-      <polyline class="edge" points="334,238 100,238 100,114" marker-end="url(#sa)"/>
-      <text class="t-sm" x="118" y="182">hot-reload: the next pass</text>
-      <text class="t-sm" x="118" y="200">observes what it changed</text>
+    <svg viewBox="0 0 820 250" role="img" aria-label="The RSI loop: confirmed outcomes lead to a proposal, gates decide, an applied change goes to an overlay under the operator settings, and an evaluator reverts a change that did not help">
+      <defs><marker id="rs" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker><marker id="rsd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar-drop"/></marker></defs>
+      <text class="m" x="14" y="26">OUTCOMES</text>
+      <text class="m" x="222" y="26">PROPOSE</text>
+      <text class="m" x="430" y="26">GATES</text>
+      <text class="m" x="638" y="26">APPLY</text>
+      <rect class="well" x="14" y="44" width="172" height="76" rx="6"/>
+      <text class="t-sm" x="30" y="68">human verdicts ·</text>
+      <text class="t-sm" x="30" y="86">resolved issues ·</text>
+      <text class="t-sm" x="30" y="104">counters</text>
+      <line class="edge" x1="190" y1="82" x2="218" y2="82" marker-end="url(#rs)"/>
+      <rect class="surface" x="222" y="44" width="172" height="76" rx="6"/>
+      <text class="t-sm" x="238" y="68">a knob change, or</text>
+      <text class="t-sm" x="238" y="86">a pattern: new,</text>
+      <text class="t-sm" x="238" y="104">revise, retire</text>
+      <line class="edge" x1="398" y1="82" x2="426" y2="82" marker-end="url(#rs)"/>
+      <rect class="well" x="430" y="44" width="172" height="76" rx="6"/>
+      <text class="t-sm" x="446" y="68">streak of 2 passes ·</text>
+      <text class="t-sm" x="446" y="86">listed workspaces ·</text>
+      <text class="t-sm" x="446" y="104">one change a day</text>
+      <line class="edge" x1="606" y1="82" x2="634" y2="82" marker-end="url(#rs)"/>
+      <rect class="well" x="638" y="44" width="172" height="76" rx="6"/>
+      <text class="t-sm" x="654" y="68">knobs: RSI overlay</text>
+      <text class="t-sm" x="654" y="86">patterns: cells</text>
+      <line class="edge" x1="724" y1="120" x2="724" y2="158" marker-end="url(#rs)"/>
+      <rect class="surface" x="638" y="162" width="172" height="52" rx="6"/>
+      <text class="t-sm" x="654" y="184">evaluator: 6 h window,</text>
+      <text class="t-sm" x="654" y="202">knob changes</text>
+      <polyline class="edge" points="636,188 100,188 100,124" marker-end="url(#rs)"/>
+      <text class="t-sm" x="118" y="178">a knob change that did not improve its objective is reverted</text>
+      <rect class="rail" x="222" y="214" width="380" height="28" rx="14"/>
+      <text class="t-sm" x="412" y="232" text-anchor="middle">off by default · shadow mode applies nothing</text>
     </svg>
-    <figcaption>The loop in full. It observes its own counters, reasons once per candidate tenant at System-1 depth, and is disposed of by deterministic code — every proposal ledgered whether or not it is applied. The kill switch sits on the return path because that is what it does: break it, and the operator's policy is simply what is in force.</figcaption>
+    <figcaption>The loop proposes from outcomes the core can measure and from what people confirmed. Code decides what may be applied. An applied knob change that does not improve its objective is reverted, and the operator's own settings win field by field.</figcaption>
   </figure>
-
-  <p>What keeps the loop bounded is the disposal, not the prompt. The tunable surface is one field pair on one section of one tenant overlay — the flap-suppression minimum-reopens count and the not-ready bypass window — inside bounds tighter than the policy validator's own, and a proposal outside them is rejected rather than silently clamped. Proposals land in a separate policy cell the loop owns, merged after the operator's document, so the operator's value always wins and reverting the entire trial is a single cell deletion. At most one applied change per tenant per day. Every proposal, applied or not, is ledgered as a dated <code>note</code> cell carrying the old and new values, the model's rationale, and the snapshot it was derived from, so the loop is auditable after the fact rather than only observable while it runs. The whole thing sits behind a kill switch that is off by default and disables both halves at once: no proposals, and the loop's cell ignored at merge time. Its first mode is shadow — proposals are ledgered and never applied.</p>
-  <p>One prompt rule is worth stating because it is easy to violate by accident: the system prompt may explain the mechanism a knob acts on, and may never contain a rule for which direction to move it. A prescriptive <em>when X, raise Y</em> is a hardcoded heuristic wearing a model's costume, and the stack already has a deterministic sweep that mines reopen counts one tier below. This loop exists for the case that sweep cannot express — reasoning about a pattern from evidence — so the prompt hands over accurate mechanism and gets out of the way.</p>
+  <div class="tablewrap">
+    <table>
+      <colgroup><col style="width:18%"><col style="width:82%"></colgroup>
+      <thead><tr><th>Mode</th><th>Behaviour</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Mode"><strong>shadow</strong></td><td data-l="Behaviour">the mode it starts in: records what it would change and applies nothing; a person decides each pattern proposal</td></tr>
+        <tr><td data-l="Mode"><strong>apply</strong></td><td data-l="Behaviour">applies knob changes that pass the gates; a person still decides pattern proposals</td></tr>
+        <tr><td data-l="Mode"><strong>autonomous</strong></td><td data-l="Behaviour">also decides its own pattern proposals, in the workspaces listed for it</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>RSI is off by default. It runs every 30 minutes, and a burst of alerts can wake it earlier. Applied knob changes sit in a policy cell of their own, laid under the operator's document field by field, so the operator's value always wins. The gates include a streak of consistent passes, a list of workspaces and at most one applied change per workspace per day. An evaluator reverts a change that did not improve its objective enough over its window.</p>
 </section>
 
 <section id="overview">
@@ -1011,48 +998,48 @@
   <div class="flow wide">
     <div class="flow-inputs">
       <div class="inputcard">
-        <span class="k">Humans (untrusted, guardrailed)</span>
-        MS Teams · MCP <code>emit_event</code> · A2A · mobile PWA
+        <span class="k">People (untrusted text, guardrailed)</span>
+        MS Teams · MCP <code>emit_event</code> · other human sources
       </div>
       <div class="inputcard">
-        <span class="k">Machines (deterministic marking)</span>
-        Kubernetes events · virtual-app transitions · e2e / synthetic (events server <code>:8086</code>)
+        <span class="k">Machines</span>
+        Agents · provider webhooks and cloud events (events server <code>:8086</code>)
       </div>
     </div>
-    <div class="transport"><span class="k">Remote clusters</span> cluster-agent WebSocket / triage-agent push mode: a per-cluster token authenticates the cluster, and cluster identity selects the tenant stamped on every event</div>
+    <div class="transport"><span class="k">Agents</span> one outbound secure WebSocket per agent, opened with a join certificate. The certificate names the workspaces the agent may serve, and the core checks the tenant on every frame against it</div>
 
     <div class="flow-arrow"><span class="a">↓</span></div>
 
     <div class="flowcard" style="--lc: var(--l2)">
-      <p class="name">Triage <span class="tag">Awareness</span></p>
+      <p class="name">Triage core <span class="tag">Awareness</span></p>
       <ul>
-        <li>Event Hub → classifier pipeline, stages 0–4, fail-fast, cheapest stage first</li>
-        <li>Per-tenant service graph (HNSW), the level source of truth</li>
-        <li>Incident lifecycle: edge-driven for speed, level-reconciled for correctness</li>
-        <li>Routing LLM as final arbiter only, behind a validated semantic cache</li>
+        <li>Router → screening → allocation → service ledger → openers → holds</li>
+        <li>Per-workspace service graph, declared and observed</li>
+        <li>Issue lifecycle: edge-driven for speed, level-reconciled for correctness</li>
+        <li>A decision model answers typed questions; no model opens an issue in this path</li>
       </ul>
     </div>
 
-    <div class="flow-arrow"><span class="a">↓</span>MemoryCells · xray.ai/v1</div>
+    <div class="flow-arrow"><span class="a">↓</span>MemoryCells · xray.triageagent.dev/v1</div>
 
     <div class="flowcard" style="--lc: var(--l3)">
-      <p class="name">X-Ray <span class="tag">Cognition</span></p>
+      <p class="name">Memory and loops <span class="tag">Cognition</span></p>
       <ul>
-        <li>One substrate in and out: <code>event</code> / <code>active_concern</code> in, <code>stable_fact</code> / <code>operational_pattern</code> / <code>note</code> out</li>
-        <li>In-process HNSW semantic graph, reseeded from CRs on restart</li>
-        <li>Reflection loop (3h timer, per tenant) · knowledge loop (8h)</li>
-        <li>ThoughtLink typed edges: <code>caused_by</code>, <code>triggers</code>, <code>correlates_with</code>, …</li>
+        <li>One substrate in and out: <code>event</code> / <code>active_concern</code> in, <code>stable_fact</code> / <code>operational_pattern</code> / <code>watch_item</code> out</li>
+        <li>In-process index on X-Ray's memory engine, rebuilt from cells on restart</li>
+        <li>Reflection every 3 h or on a change · knowledge every 8 h · RSI</li>
+        <li>Each workspace's loops run on the core's model or on a spot</li>
       </ul>
     </div>
 
-    <div class="flow-arrow"><span class="a">↓</span>fractal incident graph · memory tools</div>
+    <div class="flow-arrow"><span class="a">↓</span>issue graph · memory tools · messenger</div>
 
     <div class="flowcard" style="--lc: var(--l4)">
       <p class="name">Intelligence</p>
       <ul>
-        <li>RCA over five converging context layers</li>
-        <li>Skills: delegated Kubernetes sub-agent, routed per cluster</li>
-        <li>MS Teams · web push · MCP · A2A</li>
+        <li>Root-cause briefs over six context layers</li>
+        <li>Tria in rooms, private chat and voice; spots behind her</li>
+        <li>UI · notification channels · Web Push and mobile push · MCP</li>
       </ul>
     </div>
   </div>
@@ -1063,9 +1050,9 @@
   <p class="sec-eyebrow c1">4 · Reflection</p>
   <h2>Ground truth and event sources</h2>
   <figure class="fig">
-    <svg viewBox="0 0 820 250" role="img" aria-label="Many watched workload objects reduce through the cluster agent to a single Ready condition with one transition timestamp">
-      <defs><marker id="ra" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker></defs>
-      <text class="m" x="16" y="16">WATCHED OBJECTS</text>
+    <svg viewBox="0 0 820 250" role="img" aria-label="Workload objects reduce through the agent to one virtual app with a single Ready condition and a count of ready members">
+      <defs><marker id="rd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker><marker id="rdd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar-drop"/></marker></defs>
+      <text class="m" x="16" y="16">WATCHED WORKLOADS</text>
       <rect class="well" x="16" y="28" width="178" height="30" rx="5"/>
       <text class="mi" x="34" y="48">Deployment</text>
       <line class="edge" x1="194" y1="43" x2="220" y2="43"/>
@@ -1079,83 +1066,74 @@
       <text class="mi" x="34" y="162">Argo Rollout</text>
       <line class="edge" x1="194" y1="157" x2="220" y2="157"/>
       <rect class="well" x="16" y="180" width="178" height="30" rx="5"/>
-      <text class="mi" x="34" y="200">Service · PVC</text>
+      <text class="mi" x="34" y="200">other kinds, opt-in</text>
       <line class="edge" x1="194" y1="195" x2="220" y2="195"/>
       <line class="rail" x1="222" y1="43" x2="222" y2="195"/>
-      <line class="edge" x1="222" y1="119" x2="300" y2="119" marker-end="url(#ra)"/>
-      <text class="m" x="261" y="110" text-anchor="middle">SELECTOR</text>
+      <line class="edge" x1="222" y1="119" x2="300" y2="119" marker-end="url(#rd)"/>
+      <text class="m" x="261" y="110" text-anchor="middle">GROUP</text>
       <rect class="surface" x="306" y="71" width="232" height="96" rx="6"/>
       <text class="t-lg" x="324" y="101">cluster agent</text>
-      <text class="t-sm" x="324" y="123">read-only aggregator</text>
-      <text class="t-sm" x="324" y="143">30s stabilization damper</text>
-      <line class="edge" x1="542" y1="119" x2="600" y2="119" marker-end="url(#ra)"/>
-      <text class="m" x="571" y="110" text-anchor="middle">ONE EDGE</text>
+      <text class="t-sm" x="324" y="123">read-only on workloads</text>
+      <text class="t-sm" x="324" y="143">2 s debounce on updates</text>
+      <line class="edge" x1="542" y1="119" x2="600" y2="119" marker-end="url(#rd)"/>
+      <text class="m" x="571" y="110" text-anchor="middle">ONE</text>
       <rect class="surface" x="606" y="87" width="198" height="64" rx="6"/>
       <text class="mi" x="626" y="113">Ready</text>
-      <text class="t-sm" x="626" y="133">with lastTransitionTime</text>
-      <text class="t-sm" x="804" y="180" text-anchor="end">no Kubernetes events emitted</text>
-      <text class="t-sm" x="804" y="200" text-anchor="end">componentsReady is context, not a gate</text>
+      <text class="t-sm" x="626" y="133">plus componentsReady N/M</text>
+      <text class="t-sm" x="804" y="200" text-anchor="end">Ready: every member has all its replicas ready</text>
     </svg>
-    <figcaption>The reduction the rest of the stack depends on: N workload objects in, one flap-damped level out, with a durable timestamp that survives a controller restart.</figcaption>
+    <figcaption>The reduction the rest of the stack depends on: workload objects in, one virtual app out, with a single Ready condition. The core, not the agent, decides what a change in it means.</figcaption>
   </figure>
 
-  <h3>4.1 Applications: virtual apps from workload labels</h3>
-  <p>An application in Triage is a <strong>virtual app</strong>. The cluster push agent synthesizes it in memory straight from workload labels, grouping Deployments, StatefulSets, and DaemonSets by <code>part-of</code> → <code>instance</code> → <code>name</code>, and aggregates their health into a single <strong><code>Ready</code> condition</strong>. A service reports live readiness the moment it carries standard labels, with no manifest ever deployed. Namespace onboarding is two <code>kubectl annotate</code> commands (§4.2); nothing else is installed on the application side. There is no <code>app.k8s.io</code> Application custom resource anywhere in this path: the core reads virtual apps only.</p>
-  <p>The agent's synthesis carries anti-flap health semantics:</p>
+  <h3>4.1 Applications: virtual apps from workloads</h3>
+  <p>An application in Triage is a <strong>virtual app</strong>. The agent builds it in memory from workloads, so no manifest is deployed for it. By default each workload is its own app under its own name. A namespace can opt into naming by label (<code>part-of</code> → <code>instance</code> → <code>name</code>), and an annotation can fold several workloads into one app. The kinds watched by default are Deployments, StatefulSets, DaemonSets and Argo Rollouts, and other workload kinds can be added.</p>
   <ul>
-    <li><strong>It is a read-only aggregator.</strong> The agent never modifies the workloads it observes. The <code>Ready</code> condition transition, with its <code>lastTransitionTime</code>, is the only downstream signal: one edge, one timestamp.</li>
-    <li><strong>Anti-flap health semantics.</strong> A workload counts as Ready when it is serving, before it reaches full desired count: a Deployment with <code>Available=True</code> qualifies even mid-scale-up, and readiness deliberately does not gate on <code>observedGeneration</code>, because generation skew during HPA activity was itself a flap source. A 30-second stabilization period damps NotReady-to-Ready transitions. Crash-looping Argo Rollouts are detected via the <code>Available</code> condition rather than the <code>Progressing</code> phase, which reports progress even while pods crash-loop.</li>
-    <li><strong>Two object sets.</strong> The <code>Ready</code> gate aggregates workload kinds only; the <code>componentsReady</code> "N/M" string counts all matched objects (Services, PVCs, and so on) for human context. Consumers must treat "2/3" as context, never as the health gate.</li>
-    <li><strong>Push mode.</strong> For clusters with no inbound API access, the agent streams outbound over an HMAC-authenticated WebSocket: virtual-app status, Kubernetes Warning events, and the USE RED signal families (<a href="#useredsignals">§5</a>). This is the producer side of Triage's cluster-agent receiver. The hello frame declares which collectors are armed, so the receiver can distinguish a collector that is off from one that is quiet.</li>
-    <li><strong>Unprivileged collectors, aggregates only.</strong> Every collector the agent ships runs without privileged containers, and only aggregates cross the wire: counts, rates, pressure percentages. Request payloads and log lines never leave the cluster.</li>
-    <li><strong>Counter honesty.</strong> Kernel and runtime counters are lifetime values; on first sighting the agent records a baseline and reports deltas only, so a restarted agent can never present a pod's history as a fresh burst.</li>
+    <li><strong>One level.</strong> An app is <code>Ready</code> when every member has all its desired replicas ready. <code>componentsReady</code> is the count of ready members, for people to read.</li>
+    <li><strong>Damping lives in the core.</strong> The agent only debounces updates for two seconds. The core decides what a short outage or a flap means (<a href="#awareness">§6.3</a>).</li>
+    <li><strong>Read-only on workloads.</strong> The agent never changes what it observes.</li>
+    <li><strong>Outbound only.</strong> The agent opens one secure WebSocket to the core, so nothing outside the cluster needs a way in. It sends virtual-app status, Kubernetes Warning events and the signals of <a href="#useredsignals">§5</a>.</li>
+    <li><strong>Counter honesty.</strong> Counters are lifetime values. On first sighting the agent records a baseline and reports only changes, so a restart does not present history as a fresh burst.</li>
+    <li><strong>What leaves the cluster.</strong> Names, aggregates per window, route templates and RPC methods with status codes, topology edges (including the names of outside hosts), sensor health, Warning event messages and, for log errors, one sample line per service, redacted for secrets and email addresses and cut to 160 bytes. Request bodies, headers, raw logs, traces, environment variables and Secrets are not sent.</li>
   </ul>
-  <p>As a result, the layer above never interprets pod-level detail. Each virtual app in each cluster has one authoritative, flap-damped answer to whether it is healthy, with a durable timestamp for its last transition.</p>
+  <p>The same agent runs as a service on a Linux host, where each selected systemd unit is a virtual app.</p>
 
-  <h3>4.2 The <code>triageagent.dev/*</code> annotation contract</h3>
-  <p>The annotation contract is how owners steer observation without deploying a manifest. The triage agent's reconciler does not read these keys. They are read by the cluster push agent: at synthesis time for grouping and scope, carried with the pushed status to the core where they annotate the resulting graph node, and one key reaches down into the eBPF probe's discovery config (<a href="#useredsignals">§5</a>). This is the standard Kubernetes opt-in idiom, the same mechanism as <code>istio-injection</code> or Flux's reconcile annotations, and the security boundary is namespace-edit RBAC itself.</p>
+  <h3>4.2 The <code>triageagent.dev/*</code> annotations</h3>
+  <p>Annotations are how owners steer observation without deploying a manifest. This is the usual Kubernetes opt-in idiom, and the security boundary is the right to edit the namespace or workload.</p>
   <div class="tablewrap">
     <table>
-      <colgroup><col style="width:28%"><col style="width:18%"><col style="width:54%"></colgroup>
+      <colgroup><col style="width:34%"><col style="width:22%"><col style="width:44%"></colgroup>
       <thead><tr><th>Annotation</th><th>Set on</th><th>Effect</th></tr></thead>
       <tbody>
-        <tr><td><code>triageagent.dev/virtual-app: "false"</code></td><td>workload</td><td>Excludes the workload from virtual-app synthesis.</td></tr>
-        <tr><td><code>triageagent.dev/virtual-app-group: &lt;name&gt;</code></td><td>workload</td><td>Folds the workload into the named shared virtual app instead of the inferred <code>part-of</code> → <code>instance</code> → <code>name</code> group.</td></tr>
-        <tr><td><code>triageagent.dev/domain: &lt;domain&gt;</code></td><td>workload or namespace</td><td>Domain on the resulting graph node. Fill-in only: a curated catalog entry always wins.</td></tr>
-        <tr><td><code>triageagent.dev/description: &lt;text&gt;</code></td><td>workload or namespace</td><td>Description on the resulting graph node. Fill-in only.</td></tr>
-        <tr><td><code>triageagent.dev/tier: &lt;0-9&gt;</code></td><td>workload or namespace</td><td>Service tier on auto-created graph nodes. Fill-in only.</td></tr>
-        <tr><td><code>triageagent.dev/weight: &lt;0.1-10&gt;</code></td><td>workload or namespace</td><td>Blast-radius multiplier on the resulting graph node, default <code>1.0</code>. Unlike the other keys above, this annotation wins over a catalog-declared weight — correcting blast radius live, without a graph rebuild, is the point. Multiple instances, and a virtual-app group's members, reduce by <code>max</code>.</td></tr>
-        <tr><td><code>triageagent.dev/tenant: &lt;tenant&gt;</code></td><td>namespace</td><td>Pulls the whole namespace into the agent's observed scope when the value matches the agent's own tenant. Adds to the static namespace list; an agent configured to watch everything is unaffected.</td></tr>
-        <tr><td><code>triageagent.dev/instrument: "false"</code></td><td>pod template</td><td>Excludes the pod's processes from eBPF instrumentation entirely.</td></tr>
+        <tr><td data-l="Annotation"><code>triageagent.dev/tenant</code></td><td data-l="Set on">namespace</td><td data-l="Effect">Puts the namespace in scope and names its tenant</td></tr>
+        <tr><td data-l="Annotation"><code>triageagent.dev/triage: "false"</code></td><td data-l="Set on">workload, pod template, namespace</td><td data-l="Effect">No virtual app, events, metrics or topology for it</td></tr>
+        <tr><td data-l="Annotation"><code>triageagent.dev/instrument: "false"</code></td><td data-l="Set on">pod</td><td data-l="Effect">Excludes the pod from eBPF instrumentation</td></tr>
+        <tr><td data-l="Annotation"><code>triageagent.dev/virtual-app</code>, <code>-group</code>, <code>-identity</code></td><td data-l="Set on">workload, namespace</td><td data-l="Effect">Excludes, groups and names virtual apps; namespace values are inherited</td></tr>
+        <tr><td data-l="Annotation"><code>triageagent.dev/tier</code>, <code>weight</code>, <code>domain</code>, <code>description</code></td><td data-l="Set on">workload, namespace</td><td data-l="Effect">Describes the app on the service graph; <code>weight</code>, from 0.1 to 10, scales blast radius</td></tr>
       </tbody>
     </table>
   </div>
-  <p>Any of the workload-level keys set on the Namespace object act as defaults inherited by every application in that namespace, applied live on annotation change; a workload's own annotation always wins over the namespace default. Between <code>triageagent.dev/tenant</code> for scope, namespace defaults for metadata, and the synthesis floor above, a team onboards a whole namespace with two <code>kubectl annotate</code> commands and no deployment at all.</p>
 
   <h3>4.3 Event sources</h3>
-  <p>Triage ingests four classes of signal, all normalized into one <code>InfraEvent</code> shape with a source path (<code>k8s/&lt;cluster&gt;/Kind/ns/name</code>, <code>app/&lt;cluster&gt;/ns/name</code>, <code>mcp/&lt;service&gt;</code>, <code>msteams/…</code>):</p>
+  <p>Every event enters one router, which stamps the tenant, applies admission limits and collapses repeats. The source string sets how far the event is trusted: <code>k8s/</code>, <code>app/</code>, <code>flux/</code> and <code>events/</code> are machine sources, and everything else is treated as human.</p>
   <div class="tablewrap">
     <table>
-      <colgroup><col style="width:16%"><col style="width:52%"><col style="width:32%"></colgroup>
-      <thead><tr><th>Class</th><th>Sources</th><th>Trust model</th></tr></thead>
+      <colgroup><col style="width:18%"><col style="width:52%"><col style="width:30%"></colgroup>
+      <thead><tr><th>Class</th><th>Sources</th><th>Trust</th></tr></thead>
       <tbody>
-        <tr><td data-l="Class">Kubernetes</td><td data-l="Sources">event informers: in-pod, multi-cluster via Workload Identity, or cluster-agent WS</td><td data-l="Trust model">machine, deterministic marking</td></tr>
-        <tr><td data-l="Class">Application</td><td data-l="Sources">virtual-app Ready-condition transitions (cluster push agent) → <code>AppDegraded</code> / <code>AppRecovered</code> / <code>AppStatusChanged</code></td><td data-l="Trust model">machine, the authoritative incident trigger</td></tr>
-        <tr><td data-l="Class">Synthetic / e2e</td><td data-l="Sources">events server <code>:8086</code> (uptrends, datadog, gcp, wiz, generic JSON), Bearer-authenticated</td><td data-l="Trust model">machine-external</td></tr>
-        <tr><td data-l="Class">Human</td><td data-l="Sources">MS Teams outgoing webhook, MCP <code>emit_event</code>, A2A</td><td data-l="Trust model">untrusted, guardrailed, capped</td></tr>
+        <tr><td data-l="Class">Agent</td><td data-l="Sources">virtual-app changes (<code>AppDegraded</code>, <code>AppRecovered</code>, <code>AppRemoved</code>), Warning events and signals over the agent WebSocket</td><td data-l="Trust">machine; join certificate</td></tr>
+        <tr><td data-l="Class">Providers</td><td data-l="Sources">webhooks at <code>POST /events/&lt;provider&gt;/</code> and the status route <code>/events/status/</code></td><td data-l="Trust">machine; bearer token with the ingest grant on the tenant</td></tr>
+        <tr><td data-l="Class">People</td><td data-l="Sources">MS Teams outgoing webhook, MCP <code>emit_event</code> and any other source</td><td data-l="Trust">untrusted: screened, guardrailed and capped</td></tr>
       </tbody>
     </table>
   </div>
-  <p>Remote clusters connect through the cluster-agent WebSocket. Each cluster presents a per-cluster Bearer token, and the Secret's keys double as the allowlist: the token proves cluster identity, and cluster identity selects the tenant stamped onto every event. Tenancy is decided once, at the receiver, and carried through classification, incidents, and memory.</p>
-  <p>There is no dedicated security engine. Security findings are one case of a broader class — any security-finding source (a CNAPP/CSPM tool, a vulnerability scanner, a bug-bounty program) rides the same pipeline as every other provider event, and adding one is configuration, not code: the events server accepts <code>POST /events/&lt;provider&gt;/</code> under Bearer auth for an arbitrary provider segment, so pointing a new source at it is a routing entry, not a new code path. Wiz is the live, verified example: a webhook at <code>/events/wiz/</code> delivers a finding — an exposed host, a CVE, a compromised dependency — as an event, and a bug-bounty submission would arrive the same way, say at <code>/events/bugbounty/</code>. It passes through the same classifier, resolves to a service and a blast radius from the service graph, opens an incident, notifies the owning channel, and correlates with whatever else is open for that service — one more event source, not a separate product surface. Today, a human on the incident team acts on that finding; the agent closing that loop itself, through the same MCP and A2A tool surfaces, is a roadmap phase (<a href="#roadmap">§11</a>).</p>
-  <p>The same posture rules out a receiver embedded in the core for either OTLP or Pub/Sub: Pub/Sub-sourced signals already ride that one webhook today — <code>gcpevents</code>, a small Cloud Run function outside the core, subscribes to Cloud Billing cost anomalies and Personalized Service Health events and posts them to <code>/events/gcp-cost/&lt;service&gt;</code> and <code>/events/gcp-status/&lt;service&gt;</code> — and the telemetry an OTLP receiver was meant to carry already reaches the core as the RED and USE families over the cluster-agent WebSocket (<a href="#useredsignals">§5</a>). A small ingress surface plus an outside translator per protocol, not a receiver per protocol inside the core, is the deliberate shape.</p>
-  <p>That same pipeline has a second, cheaper surface: detection from inside the cluster, through infrastructure the agent already runs. The embedded eBPF collector is on every node for RED and USE, and the Kubernetes event watch already forwards every Warning event in a watched namespace — a security detector on either side is a new signal type on an existing pipe, not new infrastructure. Kyverno is the concrete case: its audit-mode policy violations are ordinary Kubernetes Warning events, so they already reach the same <code>k8s/</code> path a pod failure does wherever the namespace is in <code>--k8s-event-namespaces</code>, with no Kyverno-specific code — its separate PolicyReport resources are not parsed here. Cilium/Hubble already feeds RED metrics on the same collector (<a href="#useredsignals">§5</a>); turning its flow data into anomaly detection, and eBPF-derived runtime-security signals more broadly, are integration options, not shipped capability today.</p>
+  <p>There is no separate security engine. A scanner, a CSPM tool or a bug-bounty programme uses the same provider route, so a new source needs a sender and no new code path in the core. A provider event that is critical and speaks for a cloud opens an issue at once. Any other provider event is evidence: it can corroborate another signal or join an open issue, and it does not open one alone.</p>
+  <p>Translation happens outside the core. Connectors are small separate deployments that turn a provider's signals into events: one for cloud billing anomalies, monitoring alerts and service health delivered through Pub/Sub, one for Alertmanager and one for Wiz. OpenTelemetry arrives through the agent, which has an OTLP receiver; the core has none. Policy-engine violations that appear as Kubernetes Warning events need no extra code in a namespace the agent watches.</p>
 </section>
 
 <section id="useredsignals" class="wide">
   <p class="sec-eyebrow c1">5 · USE RED Signals</p>
   <h2>USE RED Signals</h2>
-  <p>Beyond the readiness level, the cluster agent collects four precursor signal families and streams them to the core over one authenticated WebSocket. The core classifies each as a precursor signal, capped at signal class: they absorb into open incidents, backfill new ones, and feed the prediction engine. They never open incidents themselves.</p>
+  <p>Beyond the readiness level, the agent measures every service it can in four frameworks: USE for resources, RED for requests, SIG (the golden signals, which add latency) and LOG for error and warning counts. Gated frames carry only the services that crossed a threshold or their own baseline in a window. Summary frames carry every service, so the core also sees the quiet ones.</p>
   <p class="sig-legend"><b class="sig-f use">use</b>=saturation · <b class="sig-f red">red</b>=wire errors · <b class="sig-f log">log</b>=log errors · <b class="sig-f k8s">k8s</b>=platform events</p>
 
   <div class="sig-term">
@@ -1166,101 +1144,89 @@
   k8s  0    <span class="t-dim">▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁</span>
   <span class="t-dim">use=saturation · red=wire errors · log=log errors · k8s=platform events</span></pre>
   </div>
-  <p class="sig-caption">The CLI Signals panel. Wall-clock axis from the core's 24h history, one glyph per 5 minutes, glyph heights scaled per family so a single use or red event remains visible next to hundreds of log errors.</p>
+  <p class="sig-caption">An illustration of the signals panel in the terminal interface, with sample values.</p>
 
   <p class="sig-sub">Architecture</p>
   <div class="sigschema">
     <div class="sig-plane">
-      <div class="sig-label">cluster · one agent per tenant cluster</div>
+      <div class="sig-label">cluster or host · the agent</div>
       <div class="sig-cols">
-        <div class="sig-card"><b>Embedded eBPF engine</b><span>one process, one container per node: eBPF <span class="sig-f red">RED</span> + topology, <span class="sig-f use">USE</span> per pod (cgroup v2 + PSI), <span class="sig-f log">log</span> error/warn counts</span><span class="sig-dim">OpenTelemetry eBPF Instrumentation (OBI, the Grafana Beyla core) embedded as a Go library · <code>--mode</code> selects roles · file-driven config, Beyla's own format · or any Prometheus-scrape source for log (Fluent Bit, custom exporters)</span></div>
-        <div class="sig-card"><b>Informers</b><span><span class="sig-f k8s">k8s</span> warning events</span><span>virtual-app readiness</span></div>
+        <div class="sig-card"><b>Sensors, one DaemonSet pod per node</b><span>eBPF <span class="sig-f red">RED</span>, latency and topology; <span class="sig-f use">USE</span> from cgroup v2 and PSI; <span class="sig-f log">log</span> counts from container log files</span><span class="sig-dim">eBPF through OpenTelemetry eBPF Instrumentation (OBI), built into the agent's eBPF image</span></div>
+        <div class="sig-card"><b>OTLP receiver</b><span>metrics, and with the OTLP sensor role also spans and logs, from an existing OpenTelemetry setup</span><span class="sig-dim">where a sensor and an OTLP sender report the same service or pod, the sensor's numbers are used</span></div>
+        <div class="sig-card"><b>Kubernetes watches</b><span><span class="sig-f k8s">k8s</span> Warning events</span><span>virtual-app status</span></div>
       </div>
-      <div class="sig-gate">agent gates: per-family thresholds · USE OR-gate · first-seen counter baseline</div>
+      <div class="sig-gate">controller leader: deltas · baseline gate · per-tenant queues</div>
     </div>
-    <div class="sig-arrow">↓&nbsp;&nbsp;one WebSocket · per-cluster token · tenant bound at handshake</div>
-    <div class="sig-frames"><code>red_metrics</code> · <code>log_metrics</code> · <code>use_metrics</code> · <code>topology_snapshot</code> · apps · k8s events</div>
+    <div class="sig-arrow">↓&nbsp;&nbsp;one secure WebSocket · join certificate · tenant checked on every frame</div>
+    <div class="sig-frames"><code>red_metrics</code> · <code>use_metrics</code> · <code>log_metrics</code> · <code>red_summary</code> · <code>use_summary</code> · <code>topology_snapshot</code> · apps · k8s events</div>
     <div class="sig-arrow">↓</div>
     <div class="sig-plane">
       <div class="sig-label">core</div>
-      <div class="sig-gate">receiver mints signals → classifier stages 0–4 → capped at signal class</div>
+      <div class="sig-gate">receiver → router → allocation → service ledger → openers</div>
       <div class="sig-cols">
-        <div class="sig-card"><b>Incidents</b><span>absorb into open same-deployment incidents; precursor backfill on create and reopen</span></div>
-        <div class="sig-card"><b>Predictions</b><span>pattern matching over precursor sequences; per-tenant outlook</span></div>
-        <div class="sig-card"><b>Graph drift</b><span>topology comparer; per-tenant drift record</span></div>
+        <div class="sig-card"><b>Issues</b><span>join an open issue, or open one when corroborated or persistent</span></div>
+        <div class="sig-card"><b>Predictions</b><span>candidates from the sequences that preceded past issues</span></div>
+        <div class="sig-card"><b>Graph drift</b><span>observed edges compared with the declared graph</span></div>
       </div>
     </div>
   </div>
-  <p>The core treats every family the same way: capped at signal class, absorbed into open same-deployment incidents, backfilled as precursors on incident create and reopen, and fed to the prediction engine. The readiness edge from §4.1 remains the only incident trigger.</p>
+  <p>The core credits error signals to a service instance in its <strong>service ledger</strong>, by family: level, request, log, resource, pod and provider. A single signal family does not open an issue just by appearing. Two independent families on one instance within ten minutes do, and so does a fault that persists for fifteen minutes. Pod events such as back-off or failed probes count as one fact about the instance and never open an issue by themselves.</p>
 
   <p class="sig-sub">Signal families</p>
   <div class="sigfam">
     <div class="fam-card">
-      <h4>RED metrics <span class="fam-chip red">red</span></h4>
-      <p>Per-service request rate, error count, and latency from eBPF, with no application code changes. HTTP, gRPC, SQL, and Redis protocols.</p>
+      <h4>RED and latency <span class="fam-chip red">red</span></h4>
+      <p>Request count, error count and p99 latency per service for HTTP and gRPC. With eBPF no application code changes.</p>
       <ul>
-        <li>Frame sent only when the error threshold is crossed (rate and count floors, configurable)</li>
-        <li>p99 latency from histogram buckets, carried on each report</li>
-        <li>Error sample (method, path, status) included for context</li>
-        <li>Two source modes as built-in profiles of one embedded collector engine: OBI (OpenTelemetry eBPF Instrumentation, the donated Grafana Beyla core, vendored as a Go library — default, any cluster) or Hubble — on Cilium-CNI clusters the platform's own eBPF layer is scraped with zero added privilege</li>
-        <li>OBI hardened: scoped capabilities instead of privileged mode; node-local metadata cache</li>
+        <li>Gated on errors and on latency against the service's own baseline</li>
+        <li>A latency breach names the slowest operation of the window</li>
       </ul>
       <p class="fam-wire"><code>red_metrics</code> → <code>RequestErrorAnomaly</code></p>
     </div>
     <div class="fam-card">
-      <h4>Log error metrics <span class="fam-chip log">log</span> <span class="fam-tag">native 08/2026</span></h4>
-      <p>Windowed per-service error, warn, and total log counts. The default source is the log role of the same embedded eBPF-engine process that runs RED and USE, tailing container logs from each file's current end; the collector speaks a standard Prometheus-scrape contract, so an existing Fluent Bit or any exporter emitting compatible counters plugs into the same path. Counts and fingerprinted error samples cross the wire, never raw log lines.</p>
+      <h4>Log metrics <span class="fam-chip log">log</span></h4>
+      <p>Error and warning counts per service, read from container log files or from the journal on a host, or received over OTLP.</p>
       <ul>
-        <li>Agent-side threshold gate: quiet services send nothing</li>
-        <li>Per-service attribution from pod labels, namespace-scoped</li>
-        <li>Error samples: JSON message extraction, IDs collapsed to templates, one series per error template, capped per service</li>
-        <li>Tens of MiB per node; millions of lines per second of headroom — counters lag rather than buffer under overload</li>
+        <li>Quiet services send no gated frame</li>
+        <li>Similar errors are grouped by a fingerprint that masks identifiers</li>
+        <li>One redacted sample line per service; from OTLP logs, counts only</li>
       </ul>
       <p class="fam-wire"><code>log_metrics</code> → <code>LogErrorAnomaly</code></p>
     </div>
     <div class="fam-card">
-      <h4>USE metrics <span class="fam-chip use">use</span> <span class="fam-tag">new 08/2026</span></h4>
-      <p>Per-pod saturation from cgroup v2 and PSI, read by the USE role of the same embedded engine, unprivileged. Works on any cgroup v2 node, Kubernetes or bare metal.</p>
+      <h4>USE metrics <span class="fam-chip use">use</span></h4>
+      <p>CPU, memory, pressure stall information and out-of-memory kills, from cgroup v2.</p>
       <ul>
-        <li>Memory %, CPU, PSI pressure (mem/cpu/io), OOM kill counters</li>
-        <li>OR-gate send condition: pressure threshold crossed or OOM kill delta</li>
-        <li>First-seen suppression: lifetime counters baseline on first sighting, deltas only after</li>
+        <li>A frame is sent for pressure or a new OOM kill</li>
+        <li>Without the DaemonSet, the same data can come from kubelet metrics over OTLP</li>
       </ul>
       <p class="fam-wire"><code>use_metrics</code> → <code>ResourcePressureAnomaly</code></p>
     </div>
     <div class="fam-card">
       <h4>Platform events <span class="fam-chip k8s">k8s</span></h4>
-      <p>Kubernetes warning events and application readiness transitions from informers, in-pod or pushed over the same WebSocket.</p>
+      <p>Kubernetes Warning events and changes in virtual-app readiness.</p>
       <ul>
-        <li>Pod failure types (crash, backoff, OOMKilled) capped at signal class</li>
-        <li><code>AppDegraded</code> readiness edge is the incident trigger</li>
-        <li>Level reconciliation resolves incidents when readiness returns</li>
+        <li>An <code>AppDegraded</code> edge that the level state has not superseded opens an issue</li>
+        <li>Pod failure events are evidence about an instance</li>
+        <li>The level reconciler resolves when readiness returns and stays</li>
       </ul>
-      <p class="fam-wire">k8s events → pod-failure signals</p>
+      <p class="fam-wire">watches → app deltas and events</p>
     </div>
   </div>
 
   <p class="sig-sub">Framework capabilities</p>
   <div class="sigfam single">
     <div class="fam-card">
-      <h4>Topology drift detection <span class="fam-tag">new 08/2026</span></h4>
-      <p>The agent derives the observed service topology from the RED series every 10 minutes: server workloads, client-to-server edges, calls leaving the cluster. The core compares it against the tenant's service graph using the classifier's own name resolution and records differences in a per-tenant drift record. Report-only in v1; transitions emit a <code>GraphDrift</code> signal.</p>
+      <h4>Topology drift</h4>
+      <p>The agent sends a topology snapshot every ten minutes: workloads, the calls between them and calls that leave the cluster. The agent compares nothing. The core compares the snapshot with the declared service graph and records the difference per workspace. Telemetry traffic is marked as such and is not treated as a dependency.</p>
     </div>
     <div class="fam-card">
-      <h4>Continuous golden-signal summaries <span class="fam-tag">new 08/2026</span></h4>
-      <p>Beside the threshold-gated <code>RequestErrorAnomaly</code> and <code>ResourcePressureAnomaly</code> frames above, the agent streams an ungated RED (rate, error percentage, p99) and USE (CPU, memory, I/O PSI) summary per service on every scrape window. The core keeps the latest per-instance snapshot of each and surfaces it as a red/use readout on every application detail surface — API, CLI, MCP — whether or not anything is wrong. Anomalies open signals; summaries keep steady state visible between them.</p>
+      <h4>Summaries and history</h4>
+      <p>The core keeps the latest RED and USE summary of each service instance and shows it with the application whether or not anything is wrong. It also keeps a recent history of signal counts, which the situation frame and the interfaces read.</p>
     </div>
     <div class="fam-card">
-      <h4>Persistent 24h signal history <span class="fam-tag">new 08/2026</span></h4>
-      <p>Per tenant per family, the core keeps a ring of 5-minute delta buckets, incremented at the same call site as the cumulative counters, persisted in the memory substrate, and merged across replicas by per-bucket max. Exposed on the REST status, the WS status push, the MCP status tool, and the OpenAPI spec; the CLI seeds its charts from it, so history survives CLI and controller restarts.</p>
-    </div>
-    <div class="fam-card">
-      <h4>Per-tenant attribution and surfaces</h4>
-      <p>Every signal carries its tenant from the authenticated handshake. Counters, history, scorecard fields, and predictions are grouped per tenant and filtered by the caller's access grants on every surface: REST, WS streams, MCP tools, and the CLI.</p>
-    </div>
-    <div class="fam-card">
-      <h4>Bandwidth and safety properties</h4>
-      <p>No collector runs in privileged mode: the embedded engine runs with six scoped capabilities (drop ALL first) on any node where its RED role is armed, and a node running only the USE or log role needs no elevated capability at all — <code>/var/log</code> is mounted read-only for the log role. Threshold gates keep quiet clusters silent; only aggregates cross the wire, never payloads or log lines. Probes are kernel-verified and application code is unchanged, so an instrumented process has no way to tell it is being watched. The hello frame declares which collectors are armed, so the core can distinguish "off" from "quiet". Unknown frame kinds are ignored by older cores, which makes core-first rollout safe for every new frame type.</p>
+      <h4>Privileges and limits</h4>
+      <p>The collectors are off by default; the install command for a cluster key turns eBPF on. By default the sensor DaemonSet runs as root, drops all capabilities and adds six; Go services on some kernels also need <code>SYS_ADMIN</code>. Frames are capped in size and number of services, and the core caps how many events an agent may cause per day when policy sets a limit.</p>
     </div>
   </div>
 </section>
@@ -1269,225 +1235,264 @@
   <p class="sec-eyebrow c2">6 · Awareness</p>
   <h2>Triage</h2>
 
-  <h3>6.1 The classifier pipeline</h3>
-  <p>Every event passes through a fail-fast pipeline ordered from cheapest to most expensive stage:</p>
+  <h3>6.1 The event path</h3>
+  <p>The service graph decides what an event is about. It never decides whether the event matters: an allocated event is not dropped for its tier, its dependents or its blast radius.</p>
   <figure class="fig">
-    <svg viewBox="0 0 820 400" role="img" aria-label="The classifier pipeline: five stages in cost order, dropping events at stage 0 and stage 1 and returning a verdict at stage 4">
-      <defs><marker id="pa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker><marker id="pd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar-drop"/></marker><marker id="pc" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar-acc"/></marker></defs>
-      <text class="m" x="56" y="16">EVENT IN</text>
-      <rect class="surface" x="56" y="26" width="400" height="56" rx="6"/>
-      <text class="t" x="74" y="50">0 · pre-embed graph check</text>
-      <text class="t-sm" x="74" y="69">resolve the service in the tenant graph, stamp blast radius</text>
-      <text class="m" x="440" y="50" text-anchor="end">MACHINE</text>
-      <line class="drop" x1="462" y1="54" x2="502" y2="54" marker-end="url(#pd)"/>
-      <text class="t-sm drop-t" x="512" y="50">drop: unknown service,</text>
-      <text class="t-sm drop-t" x="512" y="67">noise tier, zero blast radius</text>
-      <line class="edge" x1="256" y1="82" x2="256" y2="100" marker-end="url(#pa)"/>
-      <rect class="surface" x="56" y="102" width="400" height="56" rx="6"/>
-      <text class="t" x="74" y="126">1 · guardrail</text>
-      <text class="t-sm" x="74" y="145">LLM verdict on human input: INFRA / NOISE / INJECTION</text>
-      <text class="m" x="440" y="126" text-anchor="end">HUMAN</text>
-      <line class="drop" x1="462" y1="130" x2="502" y2="130" marker-end="url(#pd)"/>
-      <text class="t-sm drop-t" x="512" y="126">drop: NOISE / INJECTION</text>
-      <text class="t-sm drop-t" x="512" y="143">— and fails closed on model error</text>
-      <line class="edge" x1="256" y1="158" x2="256" y2="176" marker-end="url(#pa)"/>
-      <rect class="surface" x="56" y="178" width="400" height="56" rx="6"/>
-      <text class="t" x="74" y="202">2 · event marker</text>
-      <text class="t-sm" x="74" y="221">deterministic state-signal marking for k8s and flux; LLM for the rest</text>
-      <text class="m" x="440" y="202" text-anchor="end">ALL SURVIVORS</text>
-      <line class="edge" x1="256" y1="234" x2="256" y2="252" marker-end="url(#pa)"/>
-      <rect class="surface" x="56" y="254" width="400" height="56" rx="6"/>
-      <text class="t" x="74" y="278">3 · post-guardrail graph check</text>
-      <text class="t-sm" x="74" y="297">service resolution, blast-radius stamping</text>
-      <text class="m" x="440" y="278" text-anchor="end">ALL</text>
-      <line class="edge" x1="256" y1="310" x2="256" y2="328" marker-end="url(#pa)"/>
-      <rect class="surface" x="56" y="330" width="400" height="56" rx="6"/>
-      <text class="t" x="74" y="354">4 · vector classifier</text>
-      <text class="t-sm" x="74" y="373">embedding similarity against known events</text>
-      <text class="m" x="440" y="354" text-anchor="end">STILL-UNKNOWN</text>
-      <line class="acc" x1="462" y1="358" x2="502" y2="358" marker-end="url(#pc)"/>
-      <text class="t-sm acc-t" x="512" y="362">Signal · Incident · Noise</text>
+    <svg viewBox="0 0 820 560" role="img" aria-label="The event path: router, screening, allocation, service ledger, openers, holds, issue, then the author pass and the interrupt shield; screening can drop an event, an unallocated event opens nothing, and a hold keeps an open back">
+      <defs><marker id="pp" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker><marker id="ppd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar-drop"/></marker></defs>
+      <rect class="surface" x="56" y="14" width="400" height="50" rx="6"/>
+      <text class="t" x="74" y="35">Router</text>
+      <text class="t-sm" x="74" y="53">workspace, admission limits, dedup</text>
+      <line class="edge" x1="256" y1="64" x2="256" y2="80" marker-end="url(#pp)"/>
+      <rect class="surface" x="56" y="82" width="400" height="50" rx="6"/>
+      <text class="t" x="74" y="103">Screening</text>
+      <text class="t-sm" x="74" y="121">regex on all events; guardrail model on human ones</text>
+      <line class="edge" x1="256" y1="132" x2="256" y2="148" marker-end="url(#pp)"/>
+      <line class="drop" x1="462" y1="107" x2="502" y2="107" marker-end="url(#ppd)"/>
+      <text class="t-sm drop-t" x="512" y="111">drop: injection or noise</text>
+      <rect class="surface" x="56" y="150" width="400" height="50" rx="6"/>
+      <text class="t" x="74" y="171">Allocation</text>
+      <text class="t-sm" x="74" y="189">the service graph names the service and instance</text>
+      <line class="edge" x1="256" y1="200" x2="256" y2="216" marker-end="url(#pp)"/>
+      <line class="drop" x1="462" y1="175" x2="502" y2="175" marker-end="url(#ppd)"/>
+      <text class="t-sm drop-t" x="512" y="179">no match: opens nothing</text>
+      <rect class="surface" x="56" y="218" width="400" height="50" rx="6"/>
+      <text class="t" x="74" y="239">Service ledger</text>
+      <text class="t-sm" x="74" y="257">error signals credited to the instance, by family</text>
+      <line class="edge" x1="256" y1="268" x2="256" y2="284" marker-end="url(#pp)"/>
+      <rect class="surface" x="56" y="286" width="400" height="50" rx="6"/>
+      <text class="t" x="74" y="307">Openers</text>
+      <text class="t-sm" x="74" y="325">level state · corroboration · persistence · more</text>
+      <line class="edge" x1="256" y1="336" x2="256" y2="352" marker-end="url(#pp)"/>
+      <rect class="surface" x="56" y="354" width="400" height="50" rx="6"/>
+      <text class="t" x="74" y="375">Holds</text>
+      <text class="t-sm" x="74" y="393">verdict · quiet scope · flap gate · pattern</text>
+      <line class="edge" x1="256" y1="404" x2="256" y2="420" marker-end="url(#pp)"/>
+      <line class="drop" x1="462" y1="379" x2="502" y2="379" marker-end="url(#ppd)"/>
+      <text class="t-sm drop-t" x="512" y="383">held: still counted</text>
+      <rect class="surface" x="56" y="422" width="400" height="50" rx="6"/>
+      <text class="t" x="74" y="443">Issue</text>
+      <text class="t-sm" x="74" y="461">open or reopen; severity from blast radius</text>
+      <line class="edge" x1="256" y1="472" x2="256" y2="488" marker-end="url(#pp)"/>
+      <rect class="surface" x="56" y="490" width="400" height="50" rx="6"/>
+      <text class="t" x="74" y="511">Author pass, interrupt shield</text>
+      <text class="t-sm" x="74" y="529">words once per issue; what a channel hears</text>
     </svg>
-    <figcaption>Cheapest stage first, fail-fast: two stages can end the event before it reaches an embedding or a model call. Stage 1 is the only place a generative model sees human input, and it fails closed. Stage 4 is the final arbiter for what stages 0–3 could not settle.</figcaption>
+    <figcaption>From event to announced issue. Code decides whether something is an issue. The decision model is asked typed questions at named points, and on this path no model opens an issue.</figcaption>
   </figure>
-  <p>Two caps in the pipeline encode trust decisions. Pod-failure types (crash, backoff, OOM) are capped at Signal: the Application layer's <code>AppDegraded</code> is the only authoritative incident trigger, so pod churn can never open incidents directly. Human sources are also capped at Signal: a Teams message or MCP report cannot fast-path an incident open; it has to convince the routing LLM with evidence. The generative model appears once in the main path, as the final arbiter for what the deterministic and semantic stages could not settle, behind a semantic routing cache that is validated against live incident state before reuse.</p>
-  <p>Log-based metrics (ADR-039) add a precursor signal without shipping log lines. The agent's own log collector (the log role of the embedded eBPF engine, <a href="#useredsignals">§5</a>) fingerprints each error at the edge, collapsing variable tokens into a template so a thousand near-identical errors become one series, gates those series on an error-rate threshold, and streams windowed per-service error/warn/total counts over the cluster-agent WS. The receiver emits one <code>LogErrorAnomaly</code> event per service on the same <code>app/&lt;cluster&gt;/&lt;ns&gt;/&lt;service&gt;</code> source shape the service graph already resolves. Like pod-failure types, it is capped at Signal: it absorbs into an open same-service incident and attaches as predictive evidence when one later opens, but never opens an incident on its own.</p>
+  <p>An issue opens on evidence that something happened to a service. These are the openers:</p>
+  <div class="tablewrap">
+    <table>
+      <colgroup><col style="width:24%"><col style="width:76%"></colgroup>
+      <thead><tr><th>Opener</th><th>Rule</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Opener">Level state</td><td data-l="Rule">an <code>AppDegraded</code> that the level state has not superseded, at any blast radius</td></tr>
+        <tr><td data-l="Opener">Corroboration</td><td data-l="Rule">two or more independent error families on one instance within 10 minutes</td></tr>
+        <tr><td data-l="Opener">Persistence</td><td data-l="Rule">an instance continuously not ready, or one error family firing without a break, for 15 minutes with no open issue</td></tr>
+        <tr><td data-l="Opener">Cloud critical</td><td data-l="Rule">a critical event from a provider that speaks for a cloud</td></tr>
+        <tr><td data-l="Opener">Situation frame</td><td data-l="Rule">when enabled, a level fact about a service in the frame, raised by code</td></tr>
+        <tr><td data-l="Opener">Reflection raise</td><td data-l="Rule">off by default; when policy enables it, the reflection model may raise an issue for a service in the frame, under guards in code</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><strong>Holds</strong> keep an issue from opening while the events stay counted: a person's earlier verdict that this is noise or expected, a quiet scope in policy, the flap gate after repeated reopens, or a recorded pattern. For a machine open on a service with a recorded pattern, the decision model is asked whether this is one more instance with nothing new to open. A human report is never held by a verdict, a quiet scope or a pattern.</p>
+  <p><strong>Severity</strong> comes from blast radius, the share of the service catalog that depends on the service. Evidence can raise a low severity to warning, and only blast radius or a critical cloud event makes an issue critical in the engine. The decision model may then move the result by at most one step. After a machine open, one model pass rewrites the templated summary into words an on-call engineer can read quickly, and may link related issues. It cannot create an issue or change its severity.</p>
+  <div class="tablewrap">
+    <table>
+      <colgroup><col style="width:24%"><col style="width:76%"></colgroup>
+      <thead><tr><th>Decision</th><th>Question</th></tr></thead>
+      <tbody>
+        <tr><td data-l="Decision">severity</td><td data-l="Question">how severe is this new issue</td></tr>
+        <tr><td data-l="Decision">humanRouting</td><td data-l="Question">which service is this human report about</td></tr>
+        <tr><td data-l="Decision">humanGuardrail</td><td data-l="Question">is this human message about infrastructure, noise or an injection</td></tr>
+        <tr><td data-l="Decision">prediction</td><td data-l="Question">how likely is an issue on this service within the hour</td></tr>
+        <tr><td data-l="Decision">gate</td><td data-l="Question">is a new, non-critical issue worth the on-call channel</td></tr>
+        <tr><td data-l="Decision">patterns</td><td data-l="Question">is this open an instance of a recorded pattern</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Human text is screened before anything else. A pattern check for prompt injection drops a matching human event and only counts a matching machine event. A guardrail model then labels human events, and an error drops the event. Event text that reaches a prompt is wrapped as untrusted data.</p>
 
   <h3>6.2 The service graph as level truth</h3>
-  <p>Each tenant owns an isolated service graph: an in-memory HNSW index over the service catalog, continuously enriched by live informers with per-cluster application status and per-instance RED/USE snapshots. Blast radius (transitive downstream impact) is computed from graph topology and stamped on every event. Tenant isolation defaults to DENY: an event from tenant A never resolves tenant B's services, never absorbs into B's incidents, and RAG over incident history never crosses tenants. Graphs are delivered as prebuilt artifacts inside <code>mental_map</code> MemoryCells, so the graph itself travels through the same memory substrate as everything else.</p>
+  <p>Each workspace has its own service graph, built from a declared catalog and enriched by what agents observe: status per cluster, RED and USE readings per instance and observed edges. Blast radius is computed from its dependency edges. Isolation defaults to deny: an event from one workspace never resolves another's services or joins its issues. A graph arrives in a <code>mental_map</code> cell, either inline or as a digest-pinned OCI reference, and a bad one leaves the loaded graph in place.</p>
 
-  <h3>6.3 Incident lifecycle</h3>
-  <p>Incident state is edge-driven for latency: an <code>AppRecovered</code> edge resolves an incident within seconds. But edges can be missed. A restart loses in-memory hysteresis timers, a snapshot seed is deliberately silent for healthy apps, and a message can be dropped. Before the level reconciler existed, a missed edge stranded an incident indefinitely and produced a visible split brain: the graph shows the app 3/3 Ready while the incident stays open.</p>
-  <p>ADR-032 makes incident state converge to the graph. The service graph is the level source of truth, and a level reconciler sweeps every minute (and immediately at startup), auto-resolving any open <code>app/</code>-sourced incident whose instance has been continuously Ready beyond the hysteresis window. It uses the virtual app's Ready-condition transition time, which survives restarts because the cluster push agent maintains it. Reconciliation flows strictly one way, from graph to incidents. Incident state is never injected back into the graph: the graph is the classifiers' ground truth fed by live informers, and contaminating it with derived state would corrupt every classification downstream.</p>
-  <p>Identity and recurrence follow the same discipline. One identity matcher applies everywhere (exact source first, then same service within the same tenant, never across app instances), and a recurrence within six hours reopens the resolved incident, preserving history and reopen count, rather than minting a chain of near-duplicate incidents.</p>
-  <p>Application removal is treated as lifecycle, not failure. In ephemeral environments (preview namespaces), apps are deleted routinely; an <code>AppRemoved</code> event can never open an incident. If an incident is open for the removed app, it is auto-resolved and a low-severity watch entry is recorded instead, so the disappearance stays visible without masquerading as an outage.</p>
+  <h3>6.3 Issue lifecycle</h3>
+  <p>Issue state is edge-driven for speed: a recovery edge is acted on as it arrives. But edges can be missed, because a restart loses in-memory timers and a message can be dropped. So a level reconciler also runs every minute. It resolves an application issue once the instance has been ready for the recovery window (five minutes by default) and its other error families have been quiet for as long. It counts from the readiness transition time when one is reported, and otherwise from when the core first saw the instance ready.</p>
+  <p>Reconciliation flows one way, from observation to issues. Issue state is never written back into the graph as if it had been observed.</p>
+  <p>A recurrence within six hours reopens the earlier issue and keeps its history. After five reopens the flap gate suppresses further ones unless the instance has stayed not ready past a bypass time. A person who resolves an issue gives a verdict: fixed, noise or expected. Noise and expected hold similar machine opens for up to 30 days. An open issue recognised as an instance of a known pattern is resolved as expected, naming the pattern and the judge's reason.</p>
+  <p>Removing an application is treated as lifecycle, not failure. An <code>AppRemoved</code> event never opens an issue. If an issue is open for the removed app, it is resolved and a low-severity watch entry records the removal.</p>
 </section>
 
 <section id="cognition" class="measure">
   <p class="sec-eyebrow c3">7 · Cognition</p>
   <h2>X-Ray</h2>
   <figure class="fig">
-    <svg viewBox="0 0 820 300" role="img" aria-label="Observations and conclusions share one substrate: events and incidents enter the HNSW graph, consolidation loops write facts, patterns and notes back out, and every cell persists as a MemoryCell in etcd">
-      <defs><marker id="xa" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker></defs>
+    <svg viewBox="0 0 820 300" role="img" aria-label="Events and issues go into one memory substrate; the reasoning loops write facts, patterns and watch items back into it; every item is a MemoryCell stored by Kubernetes">
+      <defs><marker id="mc" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker><marker id="mcd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar-drop"/></marker></defs>
       <text class="m" x="16" y="16">IN</text>
       <text class="m" x="804" y="16" text-anchor="end">OUT</text>
       <rect class="well" x="16" y="70" width="164" height="40" rx="6"/>
       <text class="mi" x="34" y="95">event</text>
       <rect class="well" x="16" y="130" width="164" height="40" rx="6"/>
       <text class="mi" x="34" y="155">active_concern</text>
-      <line class="edge" x1="184" y1="90" x2="244" y2="108" marker-end="url(#xa)"/>
-      <line class="edge" x1="184" y1="150" x2="244" y2="140" marker-end="url(#xa)"/>
+      <line class="edge" x1="184" y1="90" x2="244" y2="108" marker-end="url(#mc)"/>
+      <line class="edge" x1="184" y1="150" x2="244" y2="140" marker-end="url(#mc)"/>
       <rect class="surface" x="250" y="44" width="310" height="160" rx="8"/>
-      <text class="t-lg" x="270" y="76">HNSW semantic graph</text>
-      <text class="t-sm" x="270" y="98">in-process · the fast read surface</text>
+      <text class="t-lg" x="270" y="76">memory index</text>
+      <text class="t-sm" x="270" y="98">in process: keyword and HNSW search</text>
       <line class="rail" x1="268" y1="116" x2="542" y2="116"/>
-      <text class="m" x="270" y="138">TYPED EDGES</text>
-      <text class="t-sm" x="270" y="158">caused_by · triggers · correlates_with</text>
-      <text class="m" x="270" y="186">SUBJECT = TENANT KEY</text>
+      <text class="m" x="270" y="138">TYPED LINKS</text>
+      <text class="t-sm" x="270" y="158">between cells</text>
+      <text class="m" x="270" y="186">TAG = WORKSPACE</text>
       <rect class="well" x="620" y="48" width="184" height="38" rx="6"/>
       <text class="mi" x="638" y="72">stable_fact</text>
-      <line class="edge" x1="564" y1="67" x2="616" y2="67" marker-end="url(#xa)"/>
+      <line class="edge" x1="564" y1="67" x2="616" y2="67" marker-end="url(#mc)"/>
       <rect class="well" x="620" y="104" width="184" height="38" rx="6"/>
       <text class="mi" x="638" y="128">operational_pattern</text>
-      <line class="edge" x1="564" y1="123" x2="616" y2="123" marker-end="url(#xa)"/>
+      <line class="edge" x1="564" y1="123" x2="616" y2="123" marker-end="url(#mc)"/>
       <rect class="well" x="620" y="160" width="184" height="38" rx="6"/>
-      <text class="mi" x="638" y="184">note</text>
-      <line class="edge" x1="564" y1="179" x2="616" y2="179" marker-end="url(#xa)"/>
-      <polyline class="edge" points="560,52 594,52 594,30 280,30 280,42" marker-end="url(#xa)"/>
-      <text class="m" x="437" y="22" text-anchor="middle">CONSOLIDATION · REFLECTION 3H · KNOWLEDGE 8H</text>
+      <text class="mi" x="638" y="184">watch_item</text>
+      <line class="edge" x1="564" y1="179" x2="616" y2="179" marker-end="url(#mc)"/>
+      <polyline class="edge" points="560,52 594,52 594,30 280,30 280,42" marker-end="url(#mc)"/>
+      <text class="m" x="437" y="22" text-anchor="middle">REFLECTION 3H, OR ON CHANGE · KNOWLEDGE 8H</text>
       <rect class="well" x="250" y="248" width="310" height="40" rx="6"/>
-      <text class="mi" x="270" y="273">MemoryCell CRs · etcd</text>
-      <line class="edge" x1="330" y1="206" x2="330" y2="244" marker-end="url(#xa)"/>
+      <text class="mi" x="270" y="273">MemoryCell resources · etcd</text>
+      <line class="edge" x1="330" y1="206" x2="330" y2="244" marker-end="url(#mc)"/>
       <text class="t-sm" x="344" y="230">persist</text>
-      <line class="edge" x1="490" y1="244" x2="490" y2="206" marker-end="url(#xa)"/>
-      <text class="t-sm" x="504" y="230">reseed on restart</text>
+      <line class="edge" x1="490" y1="244" x2="490" y2="206" marker-end="url(#mc)"/>
+      <text class="t-sm" x="504" y="230">rebuild on restart</text>
     </svg>
-    <figcaption>One substrate in and out. The graph is the fast read surface; the CRs are the durable truth, which is why a restart costs a reseed and nothing else.</figcaption>
+    <figcaption>One substrate in and out. The index is the fast read surface; the cells are the durable record, so a restart costs a rebuild of the index.</figcaption>
   </figure>
 
   <h3>7.1 One substrate for observations and conclusions</h3>
-  <p>X-Ray uses a single memory format: the <code>MemoryCell</code> CRD (<code>xray.ai/v1</code>). Triage's inputs and outputs are the same kind of object:</p>
+  <p>X-Ray and Triage use one memory format: the <code>MemoryCell</code> resource (<code>xray.triageagent.dev/v1</code>). The core's inputs and outputs are the same kind of object:</p>
   <ul>
-    <li><strong>Source artifacts.</strong> Every processed event (<code>kind=event</code>) and every incident (<code>kind=active_concern</code>) persist as cells.</li>
-    <li><strong>Outcome artifacts.</strong> Reflection and knowledge passes emit <code>stable_fact</code>, <code>operational_pattern</code>, <code>note</code>, and <code>system_identity</code> cells, including the agent's own prompts, its world-status note, and each tenant's service graph (<code>mental_map</code>).</li>
+    <li><strong>What came in.</strong> Events (<code>kind=event</code>) and issues (<code>kind=active_concern</code>) persist as cells.</li>
+    <li><strong>What was concluded.</strong> The loops and people write <code>stable_fact</code>, <code>operational_pattern</code>, <code>watch_item</code>, <code>hypothesis</code>, <code>mindmap</code> and <code>note</code> cells.</li>
+    <li><strong>How the core is set up.</strong> Prompts, policy, the workspace registry and each service graph are cells too. A model cannot write them.</li>
   </ul>
-  <p>Because ingest and insight share a substrate, the whole cognitive state is uniform: durable in etcd, inspectable with <code>kubectl get memcell</code>, segmentable by <code>subject</code> (the multi-tenant key), scoped public/private, and rendered by X-Ray's memory-graph UI without any triage-specific integration.</p>
-  <p>The runtime representation is an in-process HNSW graph that serves as both the similarity engine and the memory topology (X-Ray ADR-000 describes it as a living semantic graph). CRs are the durable truth; HNSW is the fast read surface, reseeded from CRs on restart. Embeddings come from a llama.cpp sidecar serving <code>nomic-embed-text</code> truncated to 256 dimensions: local, cheap, and provider-independent.</p>
-  <p>Cells carry typed ThoughtLink edges (<code>caused_by</code>, <code>triggers</code>, <code>correlates_with</code>, <code>precedes</code>, <code>explains</code>, <code>contradicts</code>). Triage's knowledge pass emits link operations, and its <code>get_memory_context</code> traverses the resulting associative graph from an anchor cell. In the X-Ray product runtime, link traversal at retrieval time is schema-ready but still on the roadmap.</p>
+  <p>Every cell records its <strong>origin</strong>: observed (code wrote it from facts), derived (a model wrote it), human, or verified (derived, then checked). Prompts carry the origin with one rule: what a person wrote outranks what a model derived, and a derived cell is an earlier claim, never evidence. A shared cell belongs to a workspace or is marked for all. A private cell is visible to its owner alone, with no administrator bypass. Retention is set by kind: events are kept for 7 days, and resolved issues and knowledge for 90 by default.</p>
+  <p>The index is in process, with keyword search and an HNSW index for similarity. The cells are the durable record, and the index is rebuilt from them. The core embeds with <code>text-embedding-005</code> on Vertex AI by default, or through a gateway or a local sidecar. Cells can link to other cells, and memory search can follow those links one hop when policy turns that on.</p>
 
   <h3>7.2 The reflection and knowledge loops</h3>
-  <p>A single goroutine drives two consolidation passes:</p>
   <div class="tablewrap">
     <table>
-      <colgroup><col style="width:14%"><col style="width:26%"><col style="width:34%"><col style="width:26%"></colgroup>
-      <thead><tr><th>Pass</th><th>Cadence</th><th>Context</th><th>Output</th></tr></thead>
+      <colgroup><col style="width:14%"><col style="width:28%"><col style="width:30%"><col style="width:28%"></colgroup>
+      <thead><tr><th>Pass</th><th>Cadence</th><th>Reads</th><th>Writes</th></tr></thead>
       <tbody>
-        <tr><td data-l="Pass"><strong>Reflection</strong></td><td data-l="Cadence">3h timer, per tenant (policy-governed; 0 = on-demand only)</td><td data-l="Context">fractal graphs of up to 3 active incidents + memory cells + elevated predictions</td><td data-l="Output">any cell kind; refreshes the global awareness summary</td></tr>
-        <tr><td data-l="Pass"><strong>Knowledge</strong></td><td data-l="Cadence">8h timer (policy-governed; 0 = on-demand only)</td><td data-l="Context">knowledge digest + resolved incidents in the interval</td><td data-l="Output"><code>stable_fact</code> and <code>operational_pattern</code> only</td></tr>
+        <tr><td data-l="Pass"><strong>Reflection</strong></td><td data-l="Cadence">every 3 h; a new issue or a changed situation frame can wake a scoped pass, with limits on how often</td><td data-l="Reads">the situation frame, then issues, memory, predictions and changes waiting to be announced</td><td data-l="Writes">watch items, service cards, observations and announcements; it raises, resolves or merges issues only where policy enables each</td></tr>
+        <tr><td data-l="Pass"><strong>Knowledge</strong></td><td data-l="Cadence">every 8 h</td><td data-l="Reads">memory, resolved issues and their verdicts, patterns with no fact behind them</td><td data-l="Writes"><code>stable_fact</code> and <code>operational_pattern</code> cells</td></tr>
       </tbody>
     </table>
   </div>
-  <p>Reflection is deliberately timer-only. Incident changes used to trigger it, and a flapping incident could re-trigger an expensive consolidation pass on every degrade/recover cycle. That wiring is gone: resolving an incident updates the live status summary deterministically, without a model call, while reflection consolidates on its own schedule. Both passes run per tenant, so consolidation never mixes tenants' memories. Under the <code>system2-delegate</code> policy preset both timers are zero and an external System-2 session (section 2.1) invokes the passes on demand instead.</p>
-  <p>Reflection works on current state: live incidents and fresh causal context. Knowledge extracts what recurs across resolved incidents (stable facts, operational patterns) into a knowledge digest. This is where proactive detection grows from: a pattern like "explore-persona flaps after catalog deploys" becomes an operational-pattern cell that informs future classification and conversation.</p>
+  <p>Both run per workspace, so a pass never mixes two workspaces' memories. Model output is parsed as a strict list of operations: kinds outside the allowed set are dropped, and the workspace tag a model writes is replaced by the core's. With verification enabled, a fact's cause is tested against live evidence; one that cannot be tested becomes a hypothesis that expires.</p>
+  <p>Reflection works on the current state. Knowledge extracts what recurs across resolved issues. This is where earlier detection grows from: a pattern such as "checkout-api restarts during the nightly batch" can hold the next such open and is read by later reasoning.</p>
 
-  <h3>7.3 Write topology</h3>
-  <p>Two reconcilers connect memory and etcd, and they are strictly one-way. The mutation watch persists live-state changes to cells (memory to etcd, the only writer in that direction). The MemoryCell reconciler seeds the index and mirrors external edits (etcd to memory). The governing invariant: every edge between them must be a no-op when state is already equal. A mirror that stamps timestamps, or a note refresh that rewrites identical content, creates a self-sustaining write loop; ADR-033 documents one that shipped and how it was closed. This invariant is what makes memory-as-CRDs workable in practice.</p>
-  <p>The same discipline extends across controllers: configuration cells are never embedded or indexed, and cells owned by another instance are never mirrored, so two controllers sharing a namespace cannot feed each other's write loops.</p>
+  <h3>7.3 One write path</h3>
+  <p>One package of the core is the only code that reads or writes cells through the Kubernetes client. A write reads the stored cell, builds the new one from it and is sent only when something differs. A version conflict reads again and rebuilds. This invariant keeps controllers that watch their own writes from looping, and makes memory as custom resources workable. Configuration cells are checked strictly before they apply, and a rejected document leaves the previous one in force.</p>
 
   <h3>7.4 Operational state as memory</h3>
-  <p>The substrate also carries the agent's own operational state: runtime statistics, authenticated user sessions (stored hashed, with encrypted identity), and per-user voice usage persist in a system-configuration cell. A pod restart neither logs users out nor resets quotas, and the state remains inspectable with the same tooling as everything else.</p>
+  <p>Lifetime counters and sign-in sessions persist in a system-configuration cell, with session identities encrypted. A restart neither signs people out nor loses more than the last minute of counting. State that is useful only while the process runs, such as the service ledger and the situation frame, stays in memory and fills again from the agents.</p>
 
   <h3>7.5 Composition</h3>
-  <p>Triage and X-Ray do not share databases and do not reach across namespaces. They compose through two narrow channels: the MemoryCell CRD (Triage writes cells; the <code>triage-xray</code> release reads, indexes, and visualizes them) and MCP (X-Ray's voice sessions register Triage's MCP server, so voice sessions call live Triage tools alongside memory tools). Both X-Ray releases run the same binary and chart; separation comes from namespaces and the <code>subject</code> key.</p>
+  <p>X-Ray is a memory product in its own right, on a laptop or in a cluster. Behind one MCP endpoint it serves authored memory, which agents and people write, and a derived graph of code, documents and manifests. It runs no model-driven background work: it calls a model only to embed text and to hold a voice session, and consolidating memory is the job of the agent that uses it.</p>
+  <p>Its engine is also a Go library, and the core builds its memory on it. In Triage the consolidation that X-Ray leaves to the agent is done by the core's loops. The core reads only the cells of its own namespace and subject, so an X-Ray deployment and a core can share a cluster without writing over each other.</p>
 </section>
 
 <section id="intelligence" class="measure">
   <p class="sec-eyebrow c4">8 · Intelligence</p>
   <h2>The intelligence layer</h2>
   <figure class="fig">
-    <svg viewBox="0 0 820 240" role="img" aria-label="Five context layers from five different subsystems converge into one root-cause analysis, which answers on every interface">
-      <defs><marker id="ia" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker></defs>
-      <text class="m" x="16" y="16">FRACTAL CONTEXT · FIVE SUBSYSTEMS</text>
+    <svg viewBox="0 0 820 280" role="img" aria-label="Six context layers from different parts of the stack converge into one root-cause brief, which a person or an agent turns into a root-cause analysis">
+      <defs><marker id="fc" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker><marker id="fcd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar-drop"/></marker></defs>
+      <text class="m" x="16" y="16">FRACTAL CONTEXT · SIX LAYERS</text>
       <rect class="well" x="16" y="26" width="228" height="32" rx="5"/>
       <text class="mi" x="34" y="47">1 · blast radius</text>
-      <line class="edge" x1="248" y1="42" x2="382" y2="96" marker-end="url(#ia)"/>
+      <line class="edge" x1="248" y1="42" x2="382" y2="116" marker-end="url(#fc)"/>
       <rect class="well" x="16" y="66" width="228" height="32" rx="5"/>
-      <text class="mi" x="34" y="87">2 · live app status</text>
-      <line class="edge" x1="248" y1="82" x2="382" y2="108" marker-end="url(#ia)"/>
+      <text class="mi" x="34" y="87">2 · app status, readings</text>
+      <line class="edge" x1="248" y1="82" x2="382" y2="128" marker-end="url(#fc)"/>
       <rect class="well" x="16" y="106" width="228" height="32" rx="5"/>
-      <text class="mi" x="34" y="127">3 · causal events</text>
-      <line class="edge" x1="248" y1="122" x2="382" y2="120" marker-end="url(#ia)"/>
+      <text class="mi" x="34" y="127">3 · causal event chain</text>
+      <line class="edge" x1="248" y1="122" x2="382" y2="140" marker-end="url(#fc)"/>
       <rect class="well" x="16" y="146" width="228" height="32" rx="5"/>
       <text class="mi" x="34" y="167">4 · 30-day history</text>
-      <line class="edge" x1="248" y1="162" x2="382" y2="132" marker-end="url(#ia)"/>
+      <line class="edge" x1="248" y1="162" x2="382" y2="152" marker-end="url(#fc)"/>
       <rect class="well" x="16" y="186" width="228" height="32" rx="5"/>
-      <text class="mi" x="34" y="207">5 · similar incidents</text>
-      <line class="edge" x1="248" y1="202" x2="382" y2="144" marker-end="url(#ia)"/>
-      <rect class="surface" x="386" y="80" width="170" height="80" rx="6"/>
-      <text class="t-lg" x="406" y="112">RCA</text>
-      <text class="t-sm" x="406" y="134">one reasoning context</text>
-      <line class="rail" x1="586" y1="64" x2="586" y2="196"/>
-      <line class="edge" x1="556" y1="120" x2="586" y2="120"/>
-      <rect class="well" x="612" y="48" width="192" height="32" rx="5"/>
-      <text class="mi" x="630" y="69">web push</text>
-      <line class="edge" x1="586" y1="64" x2="608" y2="64"/>
-      <rect class="well" x="612" y="88" width="192" height="32" rx="5"/>
-      <text class="mi" x="630" y="109">MS Teams</text>
-      <line class="edge" x1="586" y1="104" x2="608" y2="104"/>
-      <rect class="well" x="612" y="128" width="192" height="32" rx="5"/>
-      <text class="mi" x="630" y="149">mobile PWA</text>
-      <line class="edge" x1="586" y1="144" x2="608" y2="144"/>
-      <rect class="well" x="612" y="168" width="192" height="32" rx="5"/>
-      <text class="mi" x="630" y="189">MCP · A2A</text>
-      <line class="edge" x1="586" y1="184" x2="608" y2="184"/>
+      <text class="mi" x="34" y="207">5 · similar issues</text>
+      <line class="edge" x1="248" y1="202" x2="382" y2="164" marker-end="url(#fc)"/>
+      <rect class="well" x="16" y="226" width="228" height="32" rx="5"/>
+      <text class="mi" x="34" y="247">6 · known patterns</text>
+      <line class="edge" x1="248" y1="242" x2="382" y2="176" marker-end="url(#fc)"/>
+      <rect class="surface" x="386" y="106" width="170" height="80" rx="6"/>
+      <text class="t-lg" x="406" y="138">RCA brief</text>
+      <text class="t-sm" x="406" y="160">no model call</text>
+      <line class="edge" x1="556" y1="146" x2="586" y2="146"/>
+      <line class="rail" x1="586" y1="90" x2="586" y2="210"/>
+      <rect class="well" x="612" y="74" width="192" height="32" rx="5"/>
+      <text class="mi" x="630" y="95">Tria: chat, voice</text>
+      <line class="edge" x1="586" y1="90" x2="608" y2="90"/>
+      <rect class="well" x="612" y="114" width="192" height="32" rx="5"/>
+      <text class="mi" x="630" y="135">UI: web and terminal</text>
+      <line class="edge" x1="586" y1="130" x2="608" y2="130"/>
+      <rect class="well" x="612" y="154" width="192" height="32" rx="5"/>
+      <text class="mi" x="630" y="175">MCP clients</text>
+      <line class="edge" x1="586" y1="170" x2="608" y2="170"/>
+      <rect class="well" x="612" y="194" width="192" height="32" rx="5"/>
+      <text class="mi" x="630" y="215">comment on the issue</text>
+      <line class="edge" x1="586" y1="210" x2="608" y2="210"/>
     </svg>
-    <figcaption>Each layer comes from a different part of the stack — service graph, live status, event stream, history, vector store — and the intelligence layer keeps none of it privately.</figcaption>
+    <figcaption>Each layer comes from a different part of the stack. The core assembles the brief without a model call; the client that asked for it writes the analysis.</figcaption>
   </figure>
-  <p>The intelligence layer is the conversational surface of the stack, and it draws on everything below it.</p>
+  <p>The intelligence layer is how people and agents use everything below it.</p>
   <ul>
-    <li><strong>Root-cause analysis</strong> runs over the fractal incident graph: a five-layer context assembly per incident. (1) blast-radius summary from the service graph, (2) live application status, (3) tagged causal events, (4) 30-day event history for the service, (5) similar resolved incidents retrieved from the vector store. Each layer comes from a different subsystem; the fractal graph is where reflection, awareness, and memory converge into one reasoning context.</li>
-    <li><strong>Skills</strong>: a delegated sub-agent with a Kubernetes tool set (get, describe, logs, events, CRUD across clusters, routed by the cluster segment of the incident source), reporting progress through a task-poll pattern so long-running investigations do not block the conversation.</li>
-    <li><strong>Interfaces</strong>: a mobile PWA, web push on new incidents, MS Teams threads, MCP tools for other agents, and optional A2A for agent-to-agent delegation.</li>
-    <li><strong>Voice quota</strong>: a per-user daily voice token budget is tracked and enforced (ADR-038); quotas survive restarts.</li>
+    <li><strong>Root-cause analysis</strong> starts from the fractal issue graph: (1) blast radius, (2) application status and live readings, (3) the chain of related events, (4) the service's history over 30 days, (5) similar resolved issues and (6) the patterns recorded for the service. <code>build_rca</code> returns this as a brief and calls no model. The client writes the analysis and records it as a comment on the issue.</li>
+    <li><strong>Tria and the messenger.</strong> Each workspace has a team room, and each member a private chat with Tria, also by voice. In a private chat a tool that changes state waits for the person's confirmation. A mention in a room is answered with the mentioner's read and voice grants.</li>
+    <li><strong>Spots.</strong> A spot is an agent of one workspace that lives outside the core, as a pod, as an Agent Substrate actor or on a Gemini managed agent. Tria can hand it work, and it answers back. A spot on Triage's spot runtime holds no cluster permissions of its own: it reaches a cluster only through a connector, whose identity is the limit. A member can also have a personal spot that other members cannot use or read.</li>
+    <li><strong>Notifications.</strong> One component, the interrupt shield, decides what a channel hears. A new critical issue is sent at once; other changes can be gated, rate-limited and written as one message per story. Channels include Teams, Discord, Slack, Opsgenie and webhooks, with Web Push and mobile push.</li>
+    <li><strong>Interfaces.</strong> A web and terminal UI that the core serves from an OCI artifact, MCP for other agents, and remote MCP servers and A2A agents that Tria can call when the deployment lists them.</li>
+    <li><strong>Predictions.</strong> Sequences that preceded past issues raise candidate services, and the decision model ranks them.</li>
+    <li><strong>Budgets.</strong> Model use is capped for the instance, a workspace and a call kind, with separate limits for chat, voice, spots and the decision model.</li>
   </ul>
-  <p>The layering discipline holds here too. The intelligence layer keeps no private state: its memory is X-Ray cells, its incident context is the fractal graph, its ground truth is the service graph.</p>
+  <p>The layer builds on the same state as the rest: memory cells, the issue graph and the service graph.</p>
 </section>
 
 <section id="lifecycle" class="measure">
   <p class="sec-eyebrow">9 · Walkthrough</p>
   <h2>The life of an event</h2>
-  <p>A concrete end-to-end trace: a bad deploy of <code>explore-persona</code> in the <code>dev</code> namespace of a remote cluster.</p>
+  <p>An illustrative trace: a bad deploy of <code>checkout-api</code> in the <code>shop</code> namespace of a cluster.</p>
 
   <ol class="timeline">
     <li style="--lc: var(--l1)">
       <span class="dot"></span>
       <span class="step">Reflection</span>
-      <p>New pods crash-loop. The Rollout reports <code>Available=False</code>; the cluster agent flips the app's <code>Ready</code> condition to <code>False</code> (an edge, with <code>lastTransitionTime</code> recorded) and updates <code>componentsReady</code> to 2/3. No Kubernetes event is emitted; the condition change is the signal.</p>
+      <p>New pods crash-loop, and the workload has fewer ready replicas than it wants. The agent marks the virtual app's <code>Ready</code> condition <code>False</code>.</p>
     </li>
     <li style="--lc: var(--l1)">
       <span class="dot"></span>
       <span class="step">Transport</span>
-      <p>The cluster-agent streams the virtual app's status over its WebSocket. Its per-cluster token authenticates the cluster, which resolves the tenant stamped on the resulting <code>AppDegraded</code> event (<code>app/tenant-a-aks/dev/explore-persona</code>).</p>
+      <p>The agent sends the change over its WebSocket. The tenant on the frame is checked against the agent's certificate, and the core derives an <code>AppDegraded</code> event for <code>app/cluster-a/shop/checkout-api</code>.</p>
     </li>
     <li style="--lc: var(--l2)">
       <span class="dot"></span>
       <span class="step">Awareness</span>
-      <p>Stage 0 resolves the service in the tenant's graph and stamps blast radius. <code>AppDegraded</code> is the authoritative trigger. The classifier fast-path finds no active incident for the source, finds one resolved 40 minutes ago, and reopens it (reopen count incremented, history preserved) instead of minting a duplicate. The pod-level crash and backoff events arriving in parallel are capped at Signal and absorbed as contributing evidence, not new incidents.</p>
+      <p>The service graph allocates the event and gives its blast radius. The level state opens an issue. Here an issue for the same source was resolved 40 minutes ago, so the core reopens it and keeps its history. Had the service had a recorded pattern, the decision model would first have been asked whether this is one more instance. Back-off events arriving in parallel join the issue as evidence.</p>
     </li>
     <li style="--lc: var(--l3)">
       <span class="dot"></span>
       <span class="step">Cognition</span>
-      <p>The incident and its events persist as MemoryCells. The reflection pass builds the fractal graph, matches the pattern against last week's flap, and records it; a later knowledge pass distills an <code>operational_pattern</code> cell.</p>
+      <p>The issue and its events persist as cells. The author pass words the summary. The interrupt shield sends a critical new issue at once and otherwise leaves the message to the next reflection pass. A later knowledge pass may record what recurs.</p>
     </li>
     <li style="--lc: var(--l4)">
       <span class="dot"></span>
       <span class="step">Intelligence</span>
-      <p>Web push fires. The operator opens a conversation; RCA over the fractal graph correlates the deploy with the crash evidence and the similar past incident, and a skill sub-agent pulls the failing container's logs from the right cluster.</p>
+      <p>A person asks Tria about it. The brief puts the deploy, the crash events and a similar past issue side by side. If the workspace has a spot with a cluster connector, Tria can ask it to read the failing container's logs.</p>
     </li>
     <li style="--lc: var(--l2)">
       <span class="dot"></span>
       <span class="step">Convergence</span>
-      <p>The deploy is rolled back. Pods serve; after the 30-second stabilization the <code>Ready</code> condition flips <code>True</code>; the recovery edge resolves the incident after the 5-minute hysteresis. If that edge had been lost (restart, drop, missed timer), the level reconciler would have resolved the incident within a minute of the hysteresis window expiring, from the CR's durable transition time. Both paths converge to the same resolved state.</p>
+      <p>The deploy is rolled back and every replica is ready. The recovery edge reaches the core, and the issue resolves once readiness has held for the recovery window with the other error families quiet. If the edge had been lost, the level reconciler would reach the same state.</p>
     </li>
   </ol>
 </section>
@@ -1496,55 +1501,61 @@
   <p class="sec-eyebrow">10 · Tenancy &amp; onboarding</p>
   <h2>Tenancy, security, onboarding</h2>
   <figure class="fig">
-    <svg viewBox="0 0 820 220" role="img" aria-label="A per-cluster token identifies the cluster at the core's receiver, the tenant is stamped once, and each tenant keeps its own graph, incidents and memory behind a default-deny boundary">
-      <defs><marker id="ta" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker></defs>
-      <text class="m" x="16" y="16">PER-CLUSTER TOKEN</text>
+    <svg viewBox="0 0 820 220" role="img" aria-label="A join certificate names an agent and the workspaces it may serve; the core checks every frame against it, and each workspace keeps its own graph, issues, memory and grants">
+      <defs><marker id="tn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar"/></marker><marker id="tnd" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 Z" class="ar-drop"/></marker></defs>
+      <text class="m" x="16" y="16">JOIN CERTIFICATE</text>
       <rect class="well" x="16" y="44" width="180" height="34" rx="5"/>
-      <text class="mi" x="34" y="66">cluster A</text>
+      <text class="mi" x="34" y="66">agent A</text>
       <rect class="well" x="16" y="120" width="180" height="34" rx="5"/>
-      <text class="mi" x="34" y="142">cluster B</text>
-      <line class="edge" x1="200" y1="61" x2="244" y2="84" marker-end="url(#ta)"/>
-      <line class="edge" x1="200" y1="137" x2="244" y2="114" marker-end="url(#ta)"/>
+      <text class="mi" x="34" y="142">agent B</text>
+      <line class="edge" x1="200" y1="61" x2="244" y2="84" marker-end="url(#tn)"/>
+      <line class="edge" x1="200" y1="137" x2="244" y2="114" marker-end="url(#tn)"/>
       <rect class="surface" x="250" y="61" width="170" height="76" rx="6"/>
       <text class="t-lg" x="268" y="92">core</text>
-      <text class="t-sm" x="268" y="112">stamps the tenant once</text>
-      <line class="edge" x1="424" y1="84" x2="466" y2="56" marker-end="url(#ta)"/>
-      <line class="edge" x1="424" y1="114" x2="466" y2="146" marker-end="url(#ta)"/>
+      <text class="t-sm" x="268" y="112">checks every frame</text>
+      <line class="edge" x1="424" y1="84" x2="466" y2="56" marker-end="url(#tn)"/>
+      <line class="edge" x1="424" y1="114" x2="466" y2="146" marker-end="url(#tn)"/>
       <rect class="surface" x="472" y="18" width="332" height="68" rx="6"/>
-      <text class="t" x="492" y="45">tenant A</text>
-      <text class="t-sm" x="492" y="66">own graph · incidents · memory · grants</text>
+      <text class="t" x="492" y="45">workspace A</text>
+      <text class="t-sm" x="492" y="66">own graph · issues · memory · grants</text>
       <rect class="surface" x="472" y="120" width="332" height="68" rx="6"/>
-      <text class="t" x="492" y="147">tenant B</text>
-      <text class="t-sm" x="492" y="168">own graph · incidents · memory · grants</text>
+      <text class="t" x="492" y="147">workspace B</text>
+      <text class="t-sm" x="492" y="168">own graph · issues · memory · grants</text>
       <text class="m" x="472" y="107">DEFAULT DENY</text>
-      <line class="rail" x1="564" y1="103" x2="804" y2="103"/>
+      <line class="rail" x1="580" y1="103" x2="804" y2="103"/>
     </svg>
-    <figcaption>Tenancy is decided once, at the receiver, from the credential the cluster presents — every boundary above it inherits that decision rather than re-deciding it.</figcaption>
+    <figcaption>The certificate bounds which workspaces an agent may speak for. The core checks the tenant on every frame against it, and every later read and write is checked against what the caller may do on that tenant.</figcaption>
   </figure>
-  <p><strong>Multi-cluster and multi-tenant.</strong> One controller serves N tenants with isolated graphs, classifiers, and incident spaces; one Helm chart also deploys as fully separate per-project releases when isolation must be physical. Tenancy is stamped once at the receiver and defaults to DENY across every boundary.</p>
-  <p><strong>Security posture.</strong> Human input is guardrailed (INFRA / NOISE / INJECTION) and fails closed; prompt-injection defense is a dedicated design; human sources cannot fast-path incidents; per-cluster tokens bind cluster identity and hot-reload on rotation; API auth composes static tokens and SSO sessions without breaking browser or M2M clients, with per-tenant access grants enforced on every surface; voice usage is quota-capped per authenticated user per day.</p>
-  <p><strong>Self-observability.</strong> The agent monitors itself the way it monitors infrastructure: OTel traces to Phoenix, per-call LLM token and latency stats, and a pytest eval suite (batch evals scoring live traces, plus end-to-end RCA scenarios judged by an LLM), so prompt and pipeline changes are evaluated against a baseline.</p>
-  <p><strong>Implementation status.</strong> ThoughtLink retrieval-time traversal ships in Triage's memory context but not yet in the X-Ray product runtime. X-Ray's own reflection loop and the three-tier write-approval pipeline (guardrails, model-as-judge, human-in-the-loop) are designed but not fully implemented. The cluster agent's push protocol is a hand-synced mirror of the receiver's and can drift.</p>
+  <p><strong>Workspaces.</strong> A tenant, which people see as a workspace, is the unit of isolation: its own service graph, events, issues, memory, goals, notification channels, budgets and agents. A workspace registry can create and manage them, with owner, admin and viewer roles. With no workspace, write ingress is refused.</p>
+  <p><strong>Joining.</strong> An agent proves who it is with a join certificate and nothing else. It gets the certificate with a one-time key that a workspace manager creates, or through an administrator's approval. Certificates last 24 hours and are renewed, and revoking an agent closes its live sessions.</p>
+  <p><strong>Access.</strong> People sign in with GitHub or OpenID Connect; services use Kubernetes ServiceAccount tokens, and MCP clients can use the core's own OAuth server. Grants come mainly from Kubernetes RBAC and are checked on the REST API, WebSockets, MCP, voice and chat. Repeated rejected credentials are rate-limited.</p>
+  <p><strong>Untrusted input.</strong> Human text is screened and guardrailed, and the guardrail fails closed. Event text is marked as data in prompts. Policy cannot switch off the main safety invariants: a failing guardrail drops the event, access across workspaces is denied by default, and every model call has an output cap.</p>
+  <p><strong>Self-observation.</strong> The core counts what it does in one ledger, exports those counters through OpenTelemetry and can export traces of its model calls, which an agent-evaluation tool such as ego can score. It also records failures of its own dependencies and shows them in the situation frame. The repository holds live evaluations and a fault-injection suite.</p>
 
-  <h3 id="onboarding">10.1 Onboarding a tenant</h3>
-  <p>Bringing a new tenant onto the stack takes three steps. The work is front-loaded into the service map; the agent itself needs no code change.</p>
+  <h3 id="onboarding">10.1 Onboarding a workspace</h3>
+  <p>Bringing a workspace onto the stack takes four steps. Most of the work is in the service map; the agent needs no code change.</p>
 
   <ol class="timeline">
+    <li style="--lc: var(--l4)">
+      <span class="dot"></span>
+      <span class="step">1 · Create the workspace and join the agent</span>
+      <p>Create the workspace, create a one-time key and run the install command the core returns, for a cluster, a Linux host or an OTLP-only agent. The agent connects outbound. On an agent installed with a key, annotate each namespace to be watched.</p>
+    </li>
     <li style="--lc: var(--l2)">
       <span class="dot"></span>
-      <span class="step">1 · Prepare the service map</span>
-      <p>List the tenant's services and how they depend on each other, including the alternate names each service goes by in alerts and deployments. Topology is the load-bearing part: blast radius, event correlation, and noise gating are all computed from these dependency edges.</p>
+      <span class="step">2 · Prepare the service map</span>
+      <p>The agent's virtual apps and observed edges are a starting point. List the services, how they depend on each other and the other names each goes by in alerts and deployments. Dependencies drive blast radius, and names drive allocation.</p>
     </li>
     <li style="--lc: var(--l3)">
       <span class="dot"></span>
-      <span class="step">2 · Enrich with domain data</span>
-      <p>Add what only the owning team knows: business domain, criticality tier, ownership, what breaks when the service does, and how its failures actually read in alerts. This is the text the classifier matches incoming events against, so enrichment quality directly sets classification quality. The enriched map is compiled once into the tenant's service-graph artifact.</p>
+      <span class="step">3 · Enrich with domain data</span>
+      <p>Add what the owning team knows: domain, tier, team, what breaks when the service does and how its failures read in alerts. This text is embedded and used to match events that name no service. The map is checked and compiled into the workspace's graph.</p>
 <pre class="snippet"><code>services:
-  - name: checkout-api            <span class="cm-map"># 1 · service map</span>
+  - name: checkout-api            <span class="cm-map"># 2 · service map</span>
     aliases: [helmrelease/checkout]
     calls: [payments, cart]
     called_by: [storefront]
-    domain: Commerce              <span class="cm-enrich"># 2 · domain data</span>
+    domain: Commerce              <span class="cm-enrich"># 3 · domain data</span>
     tier: 1
     team: platform
     description: Order checkout API. Outage blocks all purchases.
@@ -1552,35 +1563,39 @@
     </li>
     <li style="--lc: var(--l1)">
       <span class="dot"></span>
-      <span class="step">3 · Install the cluster agent</span>
-      <p>Deploy the cluster agent into each of the tenant's clusters in push mode. It aggregates workload health into one <code>Ready</code> level per application and streams status and warning events outbound over an authenticated WebSocket, so the tenant's cluster needs no inbound access. On the triage side, register the tenant with its service graph and clusters and issue one credential per cluster. From the first event, tenancy is stamped at the receiver and isolation is default-DENY: the tenant gets its own service graph, classifier, incident space, and memory visibility.</p>
+      <span class="step">4 · Decide who hears and who works</span>
+      <p>Add members and notification channels, and set budgets in policy where the defaults do not fit. A spot is optional and is added per workspace.</p>
     </li>
   </ol>
 </section>
 
 <section id="roadmap" class="measure">
   <p class="sec-eyebrow">11 · Roadmap</p>
-  <h2>Planned work</h2>
+  <h2>Open work</h2>
+  <p>These are open directions, not commitments or dates.</p>
   <ul>
-    <li><strong>Drift → graph update</strong>: auto-PREPARE tooling that turns a drift report into a graph update without a hand-written catalog edit, and drift surfaced on the incident views themselves. Detection already runs end to end — collector, hub, observed edges, CLI badges and catalog export (ADR-047, ADR-050).</li>
-    <li><strong>Replica scale-out: shared budgets</strong>: exact peer-sum gating, so the LLM daily token budget and the guardrail reserve are enforced across replicas instead of per replica — and moving the chronic sweep, the correlation pass and the embedding self-write sweep off per-replica execution. Leader-gated singletons and the merged <code>replica_counters</code> read surface already ship.</li>
-    <li><strong>Autonomous remediation</strong>: once a root cause is trusted for an incident class, the agent acts on it directly — through the same MCP and A2A tool surfaces it already exposes for skills and conversation — instead of leaving every finding, security findings included, for the incident team to act on by hand.</li>
-    <li><strong>The AI teammate: the feedback loop</strong>: a System-2 delegate can already hold the standing role for a tenant's status cells, with heartbeat-gated failover back to reflection when it goes dark. Still unbuilt is the reward channel itself: feedback cells synthesized from the system's own contradictions (reopens after auto-resolve, reconciler catches, cascade-gate denials, human corrections), zero-token consumers for it (classifier exemplars, verified link priors), <code>consult_request</code> emission on novelty, blast-radius, and reopen-storm triggers, and a graduated autonomy ledger where action classes earn autonomy from proposal-approval history.</li>
+    <li><strong>RSI judged from outside.</strong> A proposed design lets ego's scores of the core's answers inform the RSI loop.</li>
+    <li><strong>Durable spot tasks.</strong> The first phases exist behind a policy switch that is off by default. Personal spots and the later phases of the design remain.</li>
+    <li><strong>Agents by their cards.</strong> Spots already declare agent cards that Tria can match on; the second phase of that design is proposed.</li>
+    <li><strong>From drift to graph update.</strong> The core records drift between the observed and the declared graph. Turning a drift report into a prepared graph change is the next step.</li>
+    <li><strong>State per replica.</strong> The service ledger, the situation frame and rate limiters belong to one replica, and some sweeps run on each.</li>
+    <li><strong>Remediation.</strong> The core opens, explains and announces; it does not act on a cluster. Acting on a trusted root cause belongs to agents outside it, within the access an operator gives them, and how much they may do without a person is still being worked out.</li>
   </ul>
 </section>
 
 <section id="references" class="measure">
   <p class="sec-eyebrow">12 · References</p>
-  <h2>Design records</h2>
-  <p><strong>Triage</strong>: ADR-000 (Alive Agent pattern), 001 (architecture), 002 (classifier pipeline), 003 (service graph HNSW), 004 (recovery hysteresis), 007 (prompt-injection defense), 009/010 (fractal incident graph / fractal RAG), 012 (skill system), 014 (knowledge graph), 017 (multi-cluster sources), 019 (MCP server), 028 (MemoryCell backend adoption), 029 (cluster-agent WS), 030/031 (multi-tenant graphs / prebuilt graph artifact), 032 (incident state reconciliation), 033 (memory-cell write topology), 034 (context headroom / token compression), 035 (debounced stats persistence), 036 (voice session management), 037 (GitHub session persistence), 038 (per-user voice token quotas), 039 (log-based metrics source), 040 (prediction-aware reflection), 041 (policy cell), 042 (replica scale-out), 043 (cell TTL and forgetting), 044 (mindset cell), 045/046 (RED / USE metrics sources), 047/050 (graph drift / observed edges), 048 (service weight), 051 (token capability bits), 052 (private memory scope), 053 (redacted memory stream), 054 (SAI vocabulary), 055 (case interface).</p>
-  <p><strong>X-Ray</strong>: ADR-000 (architecture; HNSW as a living graph), 020 (associative memory: kind taxonomy, consolidation, approval pipeline), 021 (reflection/knowledge loop), 037 (scope as privacy axis), 043/045 (code-graph cognition), 044 (session recap continuity), 051 (MCP tools as general agentic memory; subject as tenant key).</p>
-  <p><strong>Triage agent</strong>: ADR-0001 (stabilization-period fix), 0003 (anti-flap readiness predicates; no-events contract), 0004 (dynamic component watches), 0005 (push mode).</p>
+  <h2>Specifications and design records</h2>
+  <p><strong>Specifications</strong>: <a href="/triage/spec.html">Triage core</a>, <a href="/xray/spec.html">X-Ray</a>, <a href="/spot/spec.html">spot</a>. Where this paper and a specification differ, the specification is the reference.</p>
+  <p><strong>Core design records</strong> (a record may be proposed or only partly built): ADR-001 (architecture), 019 (MCP server), 028 (MemoryCell backend), 029 (agent WebSocket), 030/031 (multi-tenant graphs, graph artifact), 032 (level-based reconciliation), 033 (memory-cell write topology), 041 (policy cell), 051 (capability bits), 056 (Kubernetes RBAC grants), 059 (situation frame), 061 (blast radius is severity), 062 (closed-loop RSI), 063 (interrupt shield), 068 (verified reasoning), 073 (no model opens an issue), 074/075 (verdicts, patterns), 079/080 (pattern recognition), 081 (a resolve is evidence), 082/088/089 (RSI and patterns), 084 (one judge on the event path), 090 (workspaces and agent keys), 092/096 (messenger), 100 (API group), 104 (RSI judged by ego), 105–107 (spots), 109 (Tria fronts the workspace), 114 (agent cards), 118 (personal spots), 121 (durable tasks), 122/123 (spots from policy, spot identity), 125 (loops on spots).</p>
+  <p><strong>X-Ray</strong>: ADR-000 (architecture), 020 (associative memory), 037 (scope as the privacy axis), 043 (code graph), 053 (MemoryCell v1, aligned with the core), 054 (one product, two kinds of memory), 059 (API group), 062 (the memory engine as a library).</p>
+  <p><strong>Triage agent</strong>: ADR-0005 (outbound push), 0009–0011 (RED, USE and topology), 0015 (sensor stream), 0017 and 0022 (OTLP receiver and sensor role), 0018 (Linux host mode).</p>
   <p><strong>Literature</strong>: Daniel Kahneman, <em>Thinking, Fast and Slow</em> (Farrar, Straus and Giroux, 2011), the dual-process model behind the System 1 / System 2 reasoning tiers (section 2.1). Tim Sumers, Shunyu Yao, Karthik Narasimhan, and Thomas L. Griffiths, "Cognitive Architectures for Language Agents" (arXiv:2309.02427, 2023), the memory-module/action-space/decision-loop framework behind section 2.2. Brendan Gregg, "The USE Method" (2012), utilisation, saturation and errors per resource. Tom Wilkie, "The RED Method" (Weaveworks, 2015), rate, errors and duration per service. Betsy Beyer, Chris Jones, Jennifer Petoff and Niall Richard Murphy (eds.), <em>Site Reliability Engineering</em> (O’Reilly, 2016), chapter 6, the four golden signals. Together these are the signal families of section 5.</p>
 </section>
 
 <footer class="wide">
-  Self-Aware Infrastructure · white paper · 2026-07-23 · last updated 2026-09-21<br>
-  Source: triage-core/docs/whitepaper.md · x-ray · triage-agent
+  Self-Aware Infrastructure · white paper · 2026-07-23 · last updated 2026-11-30<br>
+  Checked against the core (v3.6.299), agent (d9b0301) and X-Ray (46f0a0d) sources
 </footer>
 
   </main>
