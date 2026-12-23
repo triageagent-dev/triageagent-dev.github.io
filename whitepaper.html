@@ -1339,7 +1339,7 @@
       <line class="edge" x1="184" y1="150" x2="244" y2="140" marker-end="url(#mc)"/>
       <rect class="surface" x="250" y="44" width="310" height="160" rx="8"/>
       <text class="t-lg" x="270" y="76">memory index</text>
-      <text class="t-sm" x="270" y="98">in process: keyword and HNSW search</text>
+      <text class="t-sm" x="270" y="98">in process: keyword and vector search</text>
       <line class="rail" x1="268" y1="116" x2="542" y2="116"/>
       <text class="m" x="270" y="138">TYPED LINKS</text>
       <text class="t-sm" x="270" y="158">between cells</text>
@@ -1373,7 +1373,7 @@
     <li><strong>How the core is set up.</strong> Prompts, policy, the workspace registry and each service graph are cells too. A model cannot write them.</li>
   </ul>
   <p>Every cell records its <strong>origin</strong>: observed (code wrote it from facts), derived (a model wrote it), human, or verified (derived, then checked). Prompts carry the origin with one rule: what a person wrote outranks what a model derived, and a derived cell is an earlier claim, never evidence. A shared cell belongs to a workspace or is marked for all. A private cell is visible to its owner alone, with no administrator bypass. Retention is set by kind: events are kept for 7 days, and resolved issues and knowledge for 90 by default.</p>
-  <p>The index is in process, with keyword search and an HNSW index for similarity. The cells are the durable record, and the index is rebuilt from them. The core embeds with <code>text-embedding-005</code> on Vertex AI by default, or through a gateway or a local sidecar. Cells can link to other cells, and memory search can follow those links one hop when policy turns that on.</p>
+  <p>The index is in process, with keyword search and an exact vector search for similarity: a query is compared with every vector it may see. Until December 2026 it was an approximate HNSW graph. The cells are the durable record, and the index is rebuilt from them. The core embeds with <code>text-embedding-005</code> on Vertex AI by default, or through a gateway or a local sidecar. Cells can link to other cells, and memory search can follow those links one hop when policy turns that on.</p>
 
   <h3>7.2 The reflection and knowledge loops</h3>
   <div class="tablewrap">
