@@ -19,7 +19,8 @@ Live at **<https://triageagent.dev>**
 | `demo/` | The live devices section: the real TUI and mobile app (copied from `../ui/public` by `sync-demo.sh`) running against sample data (`fixtures.js`, `shim.js`), plus the interactive watch and tracker faces (`devices.js`) |
 | `confirm.html` | Double opt-in landing page for the link in the confirmation email |
 | `ego/spec.html` | The public ego specification, copied from `../ego/docs/spec.html` (without its web-font link); copy it again when the spec changes |
-| `spot/spec.html` | The public spot specification, copied from the spot repository (`docs/spec.html`, without its web-font link); copy it again when the spec changes |
+| `spot/spec.html` | The public spot specification, copied from the spot repository (`loop-spot/docs/spec.html`, without its web-font link); copy it again when the spec changes |
+| `spot/anim/` | The animated lime spot: `bubbles.js` and `splash.js` are copies of `../ui/public/mobile/model/`, `anim.js` draws them |
 | `zoom.js` | Scales every page up on screens 2200px wide or more (CSS zoom, set from the window size, `--z` for the `vh` rules); below that nothing changes |
 | `connectors.png` | The connectors strip (infra events, monitoring, cloud, messengers, MCP IDE) at the top of the agent section's diagram |
 | `triage/spec.html` | The public core specification, copied from `../core/docs/spec.html` (without its web-font link and the Prism scripts, so no page loads a third-party resource); copy it again when the spec changes |
